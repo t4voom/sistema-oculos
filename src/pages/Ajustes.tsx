@@ -1,13 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ok, sb } from '../lib'
-import { Campo, Carregar, Erro, Titulo, useAcao } from '../ui'
-
-export function Sair() {
-  const a = useAcao(() => ok(sb.auth.signOut({ scope: 'local' }).then((r) => ({ data: null, error: r.error }))))
-  return <><Erro erro={a.error} /><button className="botao w-full md:w-auto" onClick={() => a.mutate()}>Sair da conta</button></>
-}
+import { gerarBackup, restaurarBackup, sql } from '../banco'
+import { baixar, hoje } from '../lib'
+import { Campo, Carregar, Confirmar, Erro, Titulo, useAcao } from '../ui'
 
 export function Mais() {
   return (
@@ -16,23 +12,19 @@ export function Mais() {
       <div className="grid gap-3">
         <Link className="cartao" to="/links">🔗 Links de recompra</Link>
         <Link className="cartao" to="/relatorios">📊 Relatórios e CSV</Link>
-        <Link className="cartao" to="/ajustes">⚙️ Ajustes</Link>
-        <Sair />
+        <Link className="cartao" to="/ajustes">⚙️ Ajustes e backup</Link>
       </div>
     </>
   )
 }
 
-function Taxa({ bp }: { bp: number | null }) {
-  const [texto, setTexto] = useState(((bp ?? 0) / 100).toFixed(2).replace('.', ','))
+function Taxa({ bp }: { bp: number }) {
+  const [texto, setTexto] = useState('')
+  useEffect(() => setTexto((bp / 100).toFixed(2).replace('.', ',')), [bp])
   const a = useAcao(async () => {
     const n = Number(texto.trim().replace(',', '.'))
     if (!texto.trim() || !Number.isFinite(n) || n < 0 || n > 100) throw new Error('Digite uma taxa entre 0 e 100. Exemplo: 3,99')
-    const taxa_cartao_bp = Math.round(n * 100)
-    const { data: s } = await sb.auth.getSession()
-    await ok(bp === null
-      ? sb.from('configuracoes').insert({ taxa_cartao_bp })
-      : sb.from('configuracoes').update({ taxa_cartao_bp }).eq('user_id', s.session!.user.id))
+    await sql('insert into configuracoes (taxa_cartao_bp) values ($1) on conflict (user_id) do update set taxa_cartao_bp = excluded.taxa_cartao_bp', [Math.round(n * 100)])
   })
   return (
     <form className="cartao space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
@@ -46,10 +38,29 @@ function Taxa({ bp }: { bp: number | null }) {
   )
 }
 
+function Backup() {
+  const [arquivo, setArquivo] = useState<File>()
+  const salvar = useAcao(async () => baixar(`oculos-backup-${hoje()}.json`, await gerarBackup(), 'application/json'))
+  return (
+    <section className="cartao space-y-4">
+      <h2 className="font-bold">Backup</h2>
+      <p>Tudo fica salvo só neste aparelho. Se você limpar os dados do navegador ou trocar de celular, só o backup traz de volta. Salve um toda semana e guarde fora do aparelho.</p>
+      <Erro erro={salvar.error} />
+      <button className="botao botao-principal w-full" disabled={salvar.isPending} onClick={() => salvar.mutate()}>Salvar backup</button>
+      <Campo rotulo="Restaurar de um arquivo">
+        <input type="file" accept=".json,application/json" className="campo text-sm" onChange={(e) => { setArquivo(e.target.files?.[0]); e.target.value = '' }} />
+      </Campo>
+      {arquivo && <Confirmar titulo="Restaurar backup" botao="Apagar e restaurar" fechar={() => setArquivo(undefined)}
+        texto={`Tudo o que está neste aparelho será substituído por “${arquivo.name}”. Não dá para desfazer.`}
+        fazer={async () => restaurarBackup(await arquivo.text())} />}
+    </section>
+  )
+}
+
 export function Ajustes() {
   const q = useQuery({
     queryKey: ['config'],
-    queryFn: async () => (await ok<{ taxa_cartao_bp: number } | null>(sb.from('configuracoes').select('taxa_cartao_bp').maybeSingle()))?.taxa_cartao_bp ?? null,
+    queryFn: async () => (await sql<{ taxa_cartao_bp: number }>('select taxa_cartao_bp from configuracoes'))[0]?.taxa_cartao_bp ?? 0,
   })
-  return <div className="space-y-4"><Titulo>Ajustes</Titulo><Carregar q={q}>{(bp) => <Taxa bp={bp} />}</Carregar><Sair /></div>
+  return <div className="space-y-4"><Titulo>Ajustes</Titulo><Backup /><Carregar q={q}>{(bp) => <Taxa bp={bp} />}</Carregar></div>
 }

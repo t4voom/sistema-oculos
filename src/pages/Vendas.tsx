@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { FORMAS, data, hoje, ok, reais, rpc, sb, type Estoque, type Venda } from '../lib'
+import { FORMAS, data, hoje, reais, rpc, type Estoque, type Venda } from '../lib'
+import { sql } from '../banco'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Escolher, Etiqueta, Foto, Inteiro, Janela, Marcar, Opcoes, Titulo, Vazio, useAcao } from '../ui'
 
 const { fiado: _, ...AVISTA } = FORMAS
@@ -20,12 +21,9 @@ export function Vendas() {
   const [limite, setLimite] = useState(50)
   const q = useQuery({
     queryKey: ['vendas', aberto, cliente.trim(), limite], placeholderData: (antes) => antes,
-    queryFn: () => {
-      let c = sb.from('vw_vendas').select('*').limit(limite)
-      if (aberto) c = c.is('cancelada_em', null).gt('saldo_centavos', 0).order('vencimento', { nullsFirst: false })
-      if (cliente.trim()) c = c.ilike('cliente', `%${cliente.trim().replace(/[\\%_*]/g, '')}%`)
-      return ok<Venda[]>(c.order('data', { ascending: false }).order('criado_em', { ascending: false }))
-    },
+    queryFn: () => sql<Venda>(`select * from vw_vendas where position(lower($1) in lower(coalesce(cliente, ''))) > 0
+      ${aberto ? 'and cancelada_em is null and saldo_centavos > 0' : ''}
+      order by ${aberto ? 'vencimento nulls last,' : ''} data desc, criado_em desc limit $2`, [cliente.trim(), limite]),
   })
   return (
     <>
@@ -114,7 +112,7 @@ export function NovaVenda() {
 
 type Item = {
   id: string; quantidade: number; quantidade_devolvida: number; preco_unitario_centavos: number; total_centavos: number; total_devolvido_centavos: number
-  variantes: { cor: string; produtos: { nome: string } }
+  cor: string; nome: string
 }
 type Pagamento = { id: string; data: string; forma: string; valor_centavos: number; taxa_centavos: number }
 type Troca = { id: string; data: string; quantidade: number; diferenca_centavos: number; com_defeito: boolean; item_id: string; novo_item_id: string }
@@ -160,7 +158,7 @@ function Trocar({ v, item, fechar }: { v: Venda; item: Item; fechar: () => void 
   if (!novo) return <Escolher titulo="Trocar por qual?" soComEstoque fechar={fechar} escolher={(n) => { setNovo(n); setPreco(n.preco_centavos) }} />
   return (
     <Janela titulo="Registrar troca" fechar={fechar}>
-      <p>Volta: <b>{item.variantes.produtos.nome} {item.variantes.cor}</b><br />Sai: <b>{novo.produto} {novo.cor}</b></p>
+      <p>Volta: <b>{item.nome} {item.cor}</b><br />Sai: <b>{novo.produto} {novo.cor}</b></p>
       {max > 1 && <Campo rotulo="Quantidade"><Inteiro min={1} max={max} valor={quantidade} mudar={setQuantidade} /></Campo>}
       <Campo rotulo="Preço do novo produto"><Dinheiro valor={preco} mudar={setPreco} /></Campo>
       <Marcar valor={defeito} mudar={setDefeito}>O produto devolvido tem defeito (não volta ao estoque)</Marcar>
@@ -180,11 +178,11 @@ export function VendaDetalhe() {
   const q = useQuery({
     queryKey: ['venda', id],
     queryFn: async () => {
-      const [v, itens, pagamentos, trocas] = await Promise.all([
-        ok<Venda | null>(sb.from('vw_vendas').select('*').eq('id', id).maybeSingle()),
-        ok<Item[]>(sb.from('venda_itens').select('*, variantes(cor, produtos(nome))').eq('venda_id', id).order('id') as any),
-        ok<Pagamento[]>(sb.from('pagamentos').select('*').eq('venda_id', id).order('data').order('criado_em')),
-        ok<Troca[]>(sb.from('trocas').select('*').eq('venda_id', id).order('criado_em')),
+      const [[v], itens, pagamentos, trocas] = await Promise.all([
+        sql<Venda>('select * from vw_vendas where id = $1', [id]),
+        sql<Item>(`select i.*, v.cor, p.nome from venda_itens i join variantes v on v.id = i.variante_id join produtos p on p.id = v.produto_id where i.venda_id = $1 order by i.id`, [id]),
+        sql<Pagamento>('select * from pagamentos where venda_id = $1 order by data, criado_em', [id]),
+        sql<Troca>('select * from trocas where venda_id = $1 order by criado_em', [id]),
       ])
       return { v, itens, pagamentos, trocas }
     },
@@ -192,7 +190,7 @@ export function VendaDetalhe() {
   return (
     <Carregar q={q}>{({ v, itens, pagamentos, trocas }) => {
       if (!v) return <Vazio>Venda não encontrada.</Vazio>
-      const nome = (itemId: string) => { const i = itens.find((x) => x.id === itemId); return i ? `${i.variantes.produtos.nome} ${i.variantes.cor}` : '' }
+      const nome = (itemId: string) => { const i = itens.find((x) => x.id === itemId); return i ? `${i.nome} ${i.cor}` : '' }
       return (
         <div className="max-w-xl space-y-4">
           <Titulo acao={<Situacao v={v} />}>{v.cliente ?? 'Venda'}</Titulo>
@@ -201,7 +199,7 @@ export function VendaDetalhe() {
             const restam = i.quantidade - i.quantidade_devolvida
             return (
               <li key={i.id} className="flex items-center justify-between gap-3 py-3">
-                <span className={restam === 0 ? 'text-suave line-through' : ''}>{i.variantes.produtos.nome} {i.variantes.cor}
+                <span className={restam === 0 ? 'text-suave line-through' : ''}>{i.nome} {i.cor}
                   <span className="block text-sm text-suave">{i.quantidade} × {reais(i.preco_unitario_centavos)}{i.quantidade_devolvida > 0 && ` · ${i.quantidade_devolvida} devolvido`}</span></span>
                 {restam > 0 && !v.cancelada_em && <button className="botao" onClick={() => setJanela({ tipo: 'trocar', item: i })}>Trocar</button>}
               </li>)

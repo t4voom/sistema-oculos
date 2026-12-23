@@ -1,11 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
 import { QueryClient } from '@tanstack/react-query'
+import { sql } from './banco'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const chave = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
-export const configurado = Boolean(url && chave)
-export const sb = createClient(url || 'http://localhost', chave || 'sem-chave', { auth: { detectSessionInUrl: false } })
-export const cache = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } })
+export const cache = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: false, networkMode: 'always' }, mutations: { networkMode: 'always' } } })
 
 // ---- dinheiro e datas
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -44,36 +40,19 @@ export type Link = {
 }
 
 // ---- banco
-type Resposta<T> = PromiseLike<{ data: T | null; error: { message: string; code?: string } | null }>
-export async function ok<T>(r: Resposta<T>): Promise<T> {
-  const { data, error } = await r
-  if (error) throw new Error(mensagem(error.message))
-  return data as T
+/** Chama uma função do banco com parâmetros nomeados. */
+export async function rpc<T = unknown>(nome: string, args: Record<string, unknown> = {}): Promise<T> {
+  const nomes = Object.keys(args)
+  const [r] = await sql<{ r: T }>(`select ${nome}(${nomes.map((n, i) => `${n} => $${i + 1}`).join(', ')}) as r`, nomes.map((n) => args[n]))
+  return r.r
 }
-function mensagem(m: string) {
-  if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Sem conexão. Confira a internet e tente de novo.'
-  if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.'
-  if (/jwt/i.test(m)) return 'Sua sessão expirou. Saia e entre de novo.'
-  return m
-}
-/** O Supabase devolve no máximo 1000 linhas por vez: busca até acabar. */
-export async function todas<T>(pagina: (de: number, ate: number) => Resposta<T[]>): Promise<T[]> {
-  const tudo: T[] = []
-  for (;;) {
-    const parte = await ok(pagina(tudo.length, tudo.length + 999))
-    tudo.push(...parte)
-    if (parte.length < 1000) return tudo
-  }
-}
-export const rpc = <T = unknown>(nome: string, args?: object) => ok<T>(sb.rpc(nome, args) as Resposta<T>)
-export const buscarEstoque = () =>
-  todas<Estoque>((a, b) => sb.from('vw_estoque').select('*').order('produto').order('cor').order('id').range(a, b))
+export const buscarEstoque = () => sql<Estoque>('select * from vw_estoque order by produto, cor, id')
 
 // ---- fotos
-/** Reduz a foto no próprio celular antes de enviar. */
+/** Reduz a foto e guarda no banco do aparelho. */
 export async function enviarFoto(arquivo: File): Promise<string> {
   const img = await createImageBitmap(arquivo).catch(() => { throw new Error('Não consegui abrir esta foto. Tente JPG ou PNG.') })
-  const escala = Math.min(1, 1200 / Math.max(img.width, img.height))
+  const escala = Math.min(1, 800 / Math.max(img.width, img.height))
   const tela = document.createElement('canvas')
   tela.width = Math.round(img.width * escala)
   tela.height = Math.round(img.height * escala)
@@ -81,11 +60,8 @@ export async function enviarFoto(arquivo: File): Promise<string> {
   ctx.fillStyle = '#fff'
   ctx.fillRect(0, 0, tela.width, tela.height)
   ctx.drawImage(img, 0, 0, tela.width, tela.height)
-  const blob = await new Promise<Blob | null>((r) => tela.toBlob(r, 'image/jpeg', 0.82))
-  if (!blob) throw new Error('Não consegui preparar esta foto.')
-  const { data: s } = await sb.auth.getSession()
-  const caminho = `${s.session?.user.id}/${crypto.randomUUID()}.jpg`
-  await ok(sb.storage.from('fotos').upload(caminho, blob, { contentType: 'image/jpeg' }))
+  const caminho = crypto.randomUUID()
+  await sql('insert into fotos (path, dados) values ($1, $2)', [caminho, tela.toDataURL('image/jpeg', 0.8)])
   return caminho
 }
 
@@ -99,9 +75,12 @@ export function csv(nome: string, colunas: [string, (l: any) => string | number 
   }
   const texto = [colunas.map((c) => c[0]), ...linhas.map((l) => colunas.map((c) => c[1](l)))]
     .map((l) => l.map(celula).join(';')).join('\r\n')
+  baixar(`${nome}-${hoje()}.csv`, '\ufeff' + texto, 'text/csv;charset=utf-8')
+}
+export function baixar(nome: string, conteudo: string, tipo: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob(['\ufeff' + texto], { type: 'text/csv;charset=utf-8' }))
-  a.download = `${nome}-${hoje()}.csv`
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }))
+  a.download = nome
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }

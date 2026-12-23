@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { data, hoje, ok, reais, rpc, sb, type Venda } from '../lib'
+import { data, hoje, reais, rpc, type Venda } from '../lib'
+import { sql } from '../banco'
 import { Carregar, Etiqueta, Titulo } from '../ui'
 
 type Resumo = Record<'hoje_centavos' | 'hoje_vendas' | 'mes_centavos' | 'mes_lucro_centavos' | 'a_receber_centavos' | 'vencido_centavos'
@@ -22,8 +23,7 @@ export function Inicio() {
   const resumo = useQuery({ queryKey: ['resumo'], queryFn: () => rpc<Resumo>('resumo_inicio') })
   const fiado = useQuery({
     queryKey: ['fiado-inicio'],
-    queryFn: () => ok<Venda[]>(sb.from('vw_vendas').select('*').is('cancelada_em', null).gt('saldo_centavos', 0)
-      .order('vencimento', { nullsFirst: false }).order('data').limit(8)),
+    queryFn: () => sql<Venda>('select * from vw_vendas where cancelada_em is null and saldo_centavos > 0 order by vencimento nulls last, data limit 8'),
   })
   return (
     <>

@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { MOTIVOS, data, enviarFoto, ok, reais, rpc, sb, todas, type Estoque, type Link as LinkCompra } from '../lib'
+import { MOTIVOS, data, enviarFoto, reais, rpc, type Estoque, type Link as LinkCompra } from '../lib'
+import { sql } from '../banco'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Etiqueta, Foto, Inteiro, Janela, Marcar, Opcoes, Titulo, Vazio, combina, useAcao, useEstoque } from '../ui'
 import { LinkForm } from './Links'
 
@@ -16,7 +17,7 @@ export function Produtos() {
   const [arquivados, setArquivados] = useState(false)
   const produtos = useQuery({
     queryKey: ['produtos'],
-    queryFn: () => todas<Produto>((a, b) => sb.from('produtos').select('*').order('nome').order('id').range(a, b)),
+    queryFn: () => sql<Produto>('select * from produtos order by nome, id'),
   })
   const estoque = useEstoque()
   return (
@@ -65,10 +66,10 @@ function CamposProduto({ f, setF }: { f: Dados; setF: (d: Dados) => void }) {
     </>
   )
 }
-const paraBanco = (f: Dados) => ({
-  nome: f.nome.trim(), marca: f.marca.trim() || null, formato: f.formato.trim() || null, descricao: f.descricao.trim() || null,
-  polarizado: f.polarizado, uv_confirmado: f.uv_confirmado, preco_centavos: f.preco_centavos,
-})
+const COLUNAS = 'nome, marca, formato, descricao, polarizado, uv_confirmado, preco_centavos'
+const paraBanco = (f: Dados) => [
+  f.nome.trim(), f.marca.trim() || null, f.formato.trim() || null, f.descricao.trim() || null, f.polarizado, f.uv_confirmado, f.preco_centavos,
+]
 const Arquivo = ({ mudar }: { mudar: (f: File | null) => void }) => (
   <input type="file" accept="image/*" className="campo text-sm" onChange={(e) => mudar(e.target.files?.[0] ?? null)} />
 )
@@ -81,7 +82,7 @@ export function ProdutoForm() {
   const linkId = params.get('link')
   const q = useQuery({
     queryKey: ['link', linkId], enabled: Boolean(linkId), staleTime: Infinity,
-    queryFn: () => ok<LinkCompra>(sb.from('links').select('*').eq('id', linkId!).single()),
+    queryFn: async () => (await sql<LinkCompra>('select * from links where id = $1', [linkId]))[0],
   })
   if (linkId) return <Carregar q={q}>{(l) => <NovoProduto link={l} />}</Carregar>
   return <NovoProduto />
@@ -92,7 +93,7 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
   const [id] = useState(() => crypto.randomUUID())
   const [f, setF] = useState<Dados>({ nome: link?.titulo ?? '', marca: '', formato: '', descricao: '', polarizado: false, uv_confirmado: false, preco_centavos: 0 })
   const [cores, setCores] = useState<Cor[]>([corNova()])
-  // Se a internet cair no meio, tentar de novo continua de onde parou.
+  // Se algo falhar no meio, tentar de novo continua de onde parou.
   const feito = useRef(new Set<string>())
   const fotos = useRef(new Map<File, string>())
   const passo = async (nome: string, f: () => Promise<unknown>) => {
@@ -104,16 +105,16 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
   const a = useAcao(async () => {
     if (cores.some((c) => c.quantidade > 0 && c.custo === 0)) throw new Error('Informe quanto custou cada peça que já está em estoque.')
     for (const { foto } of cores) if (foto && !fotos.current.has(foto)) fotos.current.set(foto, await enviarFoto(foto))
-    await passo('produto', () => ok(sb.from('produtos').insert({ id, ...paraBanco(f) })))
+    await passo('produto', () => sql(`insert into produtos (id, ${COLUNAS}) values ($1, $2, $3, $4, $5, $6, $7, $8)`, [id, ...paraBanco(f)]))
     for (const c of cores) {
-      await passo(`cor ${c.id}`, () => ok(sb.from('variantes').insert({
-        id: c.id, produto_id: id, cor: c.cor.trim(), estoque_minimo: c.minimo, foto_path: c.foto ? fotos.current.get(c.foto) : null,
-      })))
+      await passo(`cor ${c.id}`, () => sql(
+        'insert into variantes (id, produto_id, cor, estoque_minimo, foto_path) values ($1, $2, $3, $4, $5)',
+        [c.id, id, c.cor.trim(), c.minimo, c.foto ? fotos.current.get(c.foto) : null]))
       if (c.quantidade > 0) await passo(`estoque ${c.id}`, () => rpc('movimentar_estoque', {
         p_variante: c.id, p_quantidade: c.quantidade, p_motivo: 'estoque_inicial', p_custo_unitario: c.custo,
       }))
     }
-    if (link) await passo('link', () => ok(sb.from('links').update({ produto_id: id }).eq('id', link.id)))
+    if (link) await passo('link', () => sql('update links set produto_id = $1 where id = $2', [id, link.id]))
   }, () => ir(`/produtos/${id}`, { replace: true }))
   return (
     <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
@@ -142,7 +143,7 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
 
 function EditarProduto({ p, fechar }: { p: Produto; fechar: () => void }) {
   const [f, setF] = useState<Dados>({ ...p, marca: p.marca ?? '', formato: p.formato ?? '', descricao: p.descricao ?? '' })
-  const a = useAcao(() => ok(sb.from('produtos').update(paraBanco(f)).eq('id', p.id)), fechar)
+  const a = useAcao(() => sql(`update produtos set (${COLUNAS}) = ($2, $3, $4, $5, $6, $7, $8) where id = $1`, [p.id, ...paraBanco(f)]), fechar)
   return (
     <Janela titulo="Editar produto" fechar={fechar}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
@@ -159,8 +160,9 @@ function EditarCor({ produtoId, v, fechar }: { produtoId: string; v?: Estoque; f
   const [estoque_minimo, setMinimo] = useState(v?.estoque_minimo ?? 0)
   const [foto, setFoto] = useState<File | null>(null)
   const a = useAcao(async () => {
-    const linha = { cor: cor.trim(), estoque_minimo, foto_path: foto ? await enviarFoto(foto) : v?.foto_path ?? null }
-    await ok(v ? sb.from('variantes').update(linha).eq('id', v.id) : sb.from('variantes').insert({ ...linha, produto_id: produtoId }))
+    const linha = [cor.trim(), estoque_minimo, foto ? await enviarFoto(foto) : v?.foto_path ?? null]
+    if (v) await sql('update variantes set cor = $1, estoque_minimo = $2, foto_path = $3 where id = $4', [...linha, v.id])
+    else await sql('insert into variantes (cor, estoque_minimo, foto_path, produto_id) values ($1, $2, $3, $4)', [...linha, produtoId])
   }, fechar)
   return (
     <Janela titulo={v ? 'Editar cor' : 'Nova cor'} fechar={fechar}>
@@ -206,8 +208,8 @@ function Historico({ v, fechar }: { v: Estoque; fechar: () => void }) {
   const [limite, setLimite] = useState(50)
   const q = useQuery({
     queryKey: ['historico', v.id, limite],
-    queryFn: () => ok(sb.from('movimentacoes').select('id, data, quantidade, valor_centavos, motivo, observacao, venda_id, compra_id')
-      .eq('variante_id', v.id).order('id', { ascending: false }).limit(limite)),
+    queryFn: () => sql<{ id: number; data: string; quantidade: number; valor_centavos: number; motivo: string; observacao: string | null; venda_id: string | null; compra_id: string | null }>(
+      'select * from movimentacoes where variante_id = $1 order by id desc limit $2', [v.id, limite]),
   })
   return (
     <Janela titulo={`Histórico: ${v.cor}`} fechar={fechar}>
@@ -229,18 +231,17 @@ function Historico({ v, fechar }: { v: Estoque; fechar: () => void }) {
 export function ProdutoDetalhe() {
   const { id = '' } = useParams()
   const estoque = useEstoque()
-  const produto = useQuery({ queryKey: ['produto', id], queryFn: () => ok<Produto | null>(sb.from('produtos').select('*').eq('id', id).maybeSingle()) })
+  const produto = useQuery({ queryKey: ['produto', id], queryFn: async () => (await sql<Produto>('select * from produtos where id = $1', [id]))[0] ?? null })
   const variantes = useQuery({
     queryKey: ['arquivadas', id],
-    queryFn: async () => new Set((await ok(sb.from('variantes').select('id').eq('produto_id', id).not('arquivada_em', 'is', null))).map((v) => v.id as string)),
+    queryFn: async () => new Set((await sql<{ id: string }>('select id from variantes where produto_id = $1 and arquivada_em is not null', [id])).map((v) => v.id)),
   })
   const links = useQuery({
     queryKey: ['links-produto', id],
-    queryFn: () => ok<LinkCompra[]>(sb.from('links').select('*').eq('produto_id', id).is('arquivado_em', null).order('criado_em')),
+    queryFn: () => sql<LinkCompra>('select * from links where produto_id = $1 and arquivado_em is null order by criado_em', [id]),
   })
   const [janela, setJanela] = useState<{ tipo: 'editar' | 'arquivar' | 'cor' | 'mover' | 'historico' | 'link' | 'arquivar-cor'; v?: Estoque }>()
   const fechar = () => setJanela(undefined)
-  const agora = () => new Date().toISOString()
   return (
     <Carregar q={produto}>{(p) => !p ? <Vazio>Produto não encontrado.</Vazio> : <Carregar q={estoque}>{(est) => <Carregar q={variantes}>{(arquivadas) => {
       const cores = est.filter((v) => v.produto_id === id)
@@ -289,10 +290,10 @@ export function ProdutoDetalhe() {
           {tipo === 'link' && <LinkForm produtoId={id} fechar={fechar} />}
           {tipo === 'arquivar' && <Confirmar fechar={fechar} titulo={p.arquivado_em ? 'Reativar produto' : 'Arquivar produto'} botao={p.arquivado_em ? 'Reativar' : 'Arquivar'}
             texto={p.arquivado_em ? 'O produto volta a aparecer nas vendas.' : 'O produto some das vendas e compras novas. O histórico e o estoque continuam guardados.'}
-            fazer={() => ok(sb.from('produtos').update({ arquivado_em: p.arquivado_em ? null : agora() }).eq('id', id))} />}
+            fazer={() => sql('update produtos set arquivado_em = case when arquivado_em is null then now() end where id = $1', [id])} />}
           {tipo === 'arquivar-cor' && <Confirmar fechar={fechar} titulo={arquivadas.has(v!.id) ? 'Reativar cor' : 'Arquivar cor'} botao={arquivadas.has(v!.id) ? 'Reativar' : 'Arquivar'}
             texto={arquivadas.has(v!.id) ? `${v!.cor} volta a aparecer nas vendas.` : `${v!.cor} some das vendas e compras novas. O histórico continua guardado.`}
-            fazer={() => ok(sb.from('variantes').update({ arquivada_em: arquivadas.has(v!.id) ? null : agora() }).eq('id', v!.id))} />}
+            fazer={() => sql('update variantes set arquivada_em = case when arquivada_em is null then now() end where id = $1', [v!.id])} />}
         </div>)
     }}</Carregar>}</Carregar>}</Carregar>
   )

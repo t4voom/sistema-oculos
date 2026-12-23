@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { buscarEstoque, cache, ok, reais, sb, type Estoque } from './lib'
+import { sql } from './banco'
+import { buscarEstoque, cache, reais, type Estoque } from './lib'
 
 export function Titulo({ children, acao }: { children: ReactNode; acao?: ReactNode }) {
   return (
@@ -25,7 +26,7 @@ export function Campo({ rotulo, dica, children }: { rotulo: string; dica?: strin
 export function Dinheiro({ valor, mudar, ...resto }: { valor: number; mudar: (centavos: number) => void; 'aria-label'?: string }) {
   return (
     <input {...resto} className="campo" inputMode="numeric" value={reais(valor)}
-      onFocus={(e) => { const c = e.currentTarget; requestAnimationFrame(() => c.setSelectionRange(c.value.length, c.value.length)) }}
+      onFocus={(e) => { const c = e.currentTarget; requestAnimationFrame(() => c.select()) }} // digitar substitui o valor
       onChange={(e) => mudar(Number(e.target.value.replace(/\D/g, '').slice(0, 11)))} />
   )
 }
@@ -115,8 +116,8 @@ export function Confirmar({ titulo, texto, botao, fazer, fechar }:
 
 export function Foto({ path, grande }: { path: string | null; grande?: boolean }) {
   const q = useQuery({
-    queryKey: ['foto', path], enabled: Boolean(path), staleTime: 50 * 60_000, gcTime: 55 * 60_000,
-    queryFn: async () => (await ok(sb.storage.from('fotos').createSignedUrl(path!, 3600))).signedUrl,
+    queryKey: ['foto', path], enabled: Boolean(path), staleTime: Infinity,
+    queryFn: async () => (await sql<{ dados: string }>('select dados from fotos where path = $1', [path]))[0]?.dados ?? null,
   })
   const tam = grande ? 'size-24' : 'size-14'
   return q.data

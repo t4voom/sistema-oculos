@@ -18,16 +18,10 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
-        env:
-          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
-        if: vars.VITE_SUPABASE_URL != ''
         with: { path: dist }
-  # Só publica depois que as duas variáveis do Supabase forem cadastradas (veja o README).
   publicar:
     needs: testar
-    if: vars.VITE_SUPABASE_URL != ''
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }
     environment:

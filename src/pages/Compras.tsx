@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { STATUS, data, hoje, ok, reais, rpc, sb, type Compra, type Estoque } from '../lib'
+import { STATUS, data, hoje, reais, rpc, type Compra, type Estoque } from '../lib'
+import { sql } from '../banco'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Escolher, Etiqueta, Inteiro, Janela, Opcoes, Titulo, Vazio, useAcao } from '../ui'
 
 const tom = (s: string) => (s === 'recebida' ? 'text-bom' : s === 'a_caminho' || s === 'parcial' ? 'text-destaque' : '')
@@ -11,11 +12,8 @@ export function Compras() {
   const [limite, setLimite] = useState(50)
   const q = useQuery({
     queryKey: ['compras', filtro, limite],
-    queryFn: () => {
-      let c = sb.from('vw_compras').select('*').order('data', { ascending: false }).order('criado_em', { ascending: false }).limit(limite)
-      if (filtro === 'pendentes') c = c.in('status', ['a_caminho', 'parcial'])
-      return ok<Compra[]>(c)
-    },
+    queryFn: () => sql<Compra>(`select * from vw_compras ${filtro === 'pendentes' ? "where status in ('a_caminho', 'parcial')" : ''}
+      order by data desc, criado_em desc limit $1`, [limite]),
   })
   return (
     <>
@@ -83,7 +81,7 @@ export function NovaCompra() {
 
 type Item = {
   id: string; quantidade: number; quantidade_recebida: number; custo_unitario_centavos: number; rateio_centavos: number
-  variantes: { cor: string; produtos: { nome: string } }
+  cor: string; nome: string
 }
 
 function Receber({ compra, itens, fechar }: { compra: string; itens: Item[]; fechar: () => void }) {
@@ -94,7 +92,7 @@ function Receber({ compra, itens, fechar }: { compra: string; itens: Item[]; fec
     <Janela titulo="Receber mercadoria" fechar={fechar}>
       <p>Confira quantas peças chegaram agora.</p>
       {faltam.map((i) => (
-        <Campo key={i.id} rotulo={`${i.variantes.produtos.nome} ${i.variantes.cor}`} dica={`Faltam ${i.quantidade - i.quantidade_recebida}`}>
+        <Campo key={i.id} rotulo={`${i.nome} ${i.cor}`} dica={`Faltam ${i.quantidade - i.quantidade_recebida}`}>
           <Inteiro valor={qtd[i.id]} max={i.quantidade - i.quantidade_recebida} mudar={(n) => setQtd({ ...qtd, [i.id]: n })} /></Campo>))}
       <Erro erro={a.error} />
       <button className="botao botao-principal w-full" disabled={a.isPending} onClick={() => a.mutate()}>Colocar no estoque</button>
@@ -109,8 +107,8 @@ export function CompraDetalhe() {
   const q = useQuery({
     queryKey: ['compra', id],
     queryFn: async () => ({
-      c: await ok<Compra | null>(sb.from('vw_compras').select('*').eq('id', id).maybeSingle()),
-      itens: await ok<Item[]>(sb.from('compra_itens').select('*, variantes(cor, produtos(nome))').eq('compra_id', id).order('id') as any),
+      c: (await sql<Compra>('select * from vw_compras where id = $1', [id]))[0] ?? null,
+      itens: await sql<Item>(`select i.*, v.cor, p.nome from compra_itens i join variantes v on v.id = i.variante_id join produtos p on p.id = v.produto_id where i.compra_id = $1 order by i.id`, [id]),
     }),
   })
   return (
@@ -120,7 +118,7 @@ export function CompraDetalhe() {
         <p className="text-suave">{data(c.data)}{c.observacao && ` · ${c.observacao}`}</p>
         <ul className="cartao divide-y divide-linha py-1">{itens.map((i) => (
           <li key={i.id} className="flex justify-between gap-3 py-3">
-            <span>{i.variantes.produtos.nome} <span className="text-suave">{i.variantes.cor}</span>
+            <span>{i.nome} <span className="text-suave">{i.cor}</span>
               <span className="block text-sm text-suave">{i.quantidade} × {reais(i.custo_unitario_centavos)} · recebido {i.quantidade_recebida} de {i.quantidade}</span></span>
             <span className="text-right tabular-nums">{reais(i.quantidade * i.custo_unitario_centavos)}
               {i.rateio_centavos > 0 && <span className="block text-sm text-suave">+ {reais(i.rateio_centavos)} de frete e impostos</span>}</span>

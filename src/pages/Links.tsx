@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ok, reais, sb, todas, type Link } from '../lib'
+import { sql } from '../banco'
+import { reais, type Link } from '../lib'
 import { Campo, Carregar, Dinheiro, Erro, Janela, Titulo, Vazio, combina, useAcao, useEstoque } from '../ui'
 
 export function LinkForm({ link, produtoId, fechar }: { link?: Link; produtoId?: string; fechar: () => void }) {
@@ -14,11 +15,10 @@ export function LinkForm({ link, produtoId, fechar }: { link?: Link; produtoId?:
   const a = useAcao(async () => {
     const url = /^https?:\/\//i.test(f.url.trim()) ? f.url.trim() : `https://${f.url.trim()}`
     try { new URL(url) } catch { throw new Error('Confira o endereço do link.') }
-    const linha = {
-      titulo: f.titulo.trim(), url, fornecedor: f.fornecedor.trim() || null, preco_centavos: f.preco || null,
-      observacao: f.observacao.trim() || null, produto_id: f.produto_id || null,
-    }
-    await ok(link ? sb.from('links').update(linha).eq('id', link.id) : sb.from('links').insert(linha))
+    const v = [f.titulo.trim(), url, f.fornecedor.trim() || null, f.preco || null, f.observacao.trim() || null, f.produto_id || null]
+    const colunas = '(titulo, url, fornecedor, preco_centavos, observacao, produto_id)'
+    if (link) await sql(`update links set ${colunas} = ($1, $2, $3, $4, $5, $6) where id = $7`, [...v, link.id])
+    else await sql(`insert into links ${colunas} values ($1, $2, $3, $4, $5, $6)`, v)
   }, fechar)
   return (
     <Janela titulo={link ? 'Editar link' : 'Novo link'} fechar={fechar}>
@@ -44,10 +44,10 @@ export function Links() {
   const [aberto, setAberto] = useState<Link | 'novo'>()
   const q = useQuery({
     queryKey: ['links'],
-    queryFn: () => todas<Link & { produtos: { nome: string } | null }>((a, b) =>
-      sb.from('links').select('*, produtos(nome)').order('criado_em', { ascending: false }).order('id').range(a, b)),
+    queryFn: () => sql<Link & { produto: string | null }>(
+      'select l.*, p.nome as produto from links l left join produtos p on p.id = l.produto_id order by l.criado_em desc, l.id'),
   })
-  const arquivar = useAcao((l: Link) => ok(sb.from('links').update({ arquivado_em: l.arquivado_em ? null : new Date().toISOString() }).eq('id', l.id)))
+  const arquivar = useAcao((l: Link) => sql('update links set arquivado_em = case when arquivado_em is null then now() end where id = $1', [l.id]))
   return (
     <>
       <Titulo acao={<button className="botao botao-principal" onClick={() => setAberto('novo')}>Novo link</button>}>Links de recompra</Titulo>
@@ -57,12 +57,12 @@ export function Links() {
       </div>
       <Erro erro={arquivar.error} />
       <Carregar q={q}>{(tudo) => {
-        const lista = tudo.filter((l) => Boolean(l.arquivado_em) === arquivados && combina(busca, l.titulo, l.fornecedor, l.produtos?.nome))
+        const lista = tudo.filter((l) => Boolean(l.arquivado_em) === arquivados && combina(busca, l.titulo, l.fornecedor, l.produto))
         return lista.length === 0 ? <Vazio>{busca || arquivados ? 'Nenhum link aqui.' : 'Guarde aqui os links de onde você compra ou pretende comprar.'}</Vazio>
           : <ul className="space-y-3">{lista.map((l) => (
             <li key={l.id} className="cartao">
               <div className="flex justify-between gap-3"><b className="min-w-0 break-words">{l.titulo}</b><span className="tabular-nums">{l.preco_centavos != null && reais(l.preco_centavos)}</span></div>
-              <p className="text-sm text-suave">{[l.fornecedor, l.produtos ? `Produto: ${l.produtos.nome}` : null].filter(Boolean).join(' · ')}</p>
+              <p className="text-sm text-suave">{[l.fornecedor, l.produto ? `Produto: ${l.produto}` : null].filter(Boolean).join(' · ')}</p>
               {l.observacao && <p className="mt-1 text-sm">{l.observacao}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 <a className="botao" href={l.url} target="_blank" rel="noopener noreferrer">Abrir</a>

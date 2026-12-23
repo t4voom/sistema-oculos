@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { FORMAS, MOTIVOS, STATUS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, sb, todas, type Compra, type Estoque, type Venda } from '../lib'
+import { FORMAS, MOTIVOS, STATUS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, type Compra, type Estoque, type Venda } from '../lib'
+import { sql } from '../banco'
 import { Campo, Carregar, Erro, Opcoes, Titulo, Vazio, useAcao } from '../ui'
 import { Numero } from './Inicio'
 
@@ -44,20 +45,20 @@ export function Relatorios() {
       ['Total', (v) => decimal(v.total_centavos)], ['Custo', (v) => decimal(v.custo_centavos)], ['Taxa', (v) => decimal(v.taxa_centavos)], ['Lucro', (v) => decimal(v.lucro_centavos)],
       ['Pago', (v) => decimal(v.pago_centavos)], ['Falta receber', (v) => (v.cancelada_em ? '' : decimal(v.saldo_centavos))], ['Vencimento', (v) => data(v.vencimento)],
       ['Situação', (v) => (v.cancelada_em ? 'Cancelada' : 'Concluída')], ['Observação', (v) => v.observacao],
-    ], await todas<Venda>((a, b) => sb.from('vw_vendas').select('*').gte('data', de).lte('data', ate).order('data').order('id').range(a, b)))
+    ], await sql<Venda>('select * from vw_vendas where data between $1 and $2 order by data, criado_em', [de, ate]))
     if (oque === 'compras') csv('compras', [
       ['Data', (c: Compra) => data(c.data)], ['Fornecedor', (c) => c.fornecedor], ['Itens', (c) => c.descricao], ['Peças', (c) => c.pecas], ['Recebidas', (c) => c.recebidas],
       ['Frete', (c) => decimal(c.frete_centavos)], ['Impostos', (c) => decimal(c.impostos_centavos)], ['Total', (c) => decimal(c.total_centavos)], ['Situação', (c) => STATUS[c.status]],
-    ], await todas<Compra>((a, b) => sb.from('vw_compras').select('*').gte('data', de).lte('data', ate).order('data').order('id').range(a, b)))
+    ], await sql<Compra>('select * from vw_compras where data between $1 and $2 order by data, criado_em', [de, ate]))
     if (oque === 'estoque') csv('estoque', [
       ['Produto', (v: Estoque) => v.produto], ['Marca', (v) => v.marca], ['Cor', (v) => v.cor], ['Quantidade', (v) => v.quantidade], ['Mínimo', (v) => v.estoque_minimo],
       ['Custo médio', (v) => decimal(v.custo_medio_centavos)], ['Valor em estoque', (v) => decimal(v.valor_estoque_centavos)], ['Preço', (v) => decimal(v.preco_centavos)], ['Ativo', (v) => (v.ativo ? 'Sim' : 'Não')],
     ], await buscarEstoque())
     if (oque === 'movimentacoes') csv('movimentacoes', [
-      ['Data', (m) => data(m.data)], ['Produto', (m) => m.variantes.produtos.nome], ['Cor', (m) => m.variantes.cor], ['Motivo', (m) => MOTIVOS[m.motivo]],
+      ['Data', (m) => data(m.data)], ['Produto', (m) => m.nome], ['Cor', (m) => m.cor], ['Motivo', (m) => MOTIVOS[m.motivo]],
       ['Quantidade', (m) => m.quantidade], ['Valor', (m) => decimal(m.valor_centavos)], ['Observação', (m) => m.observacao],
-    ], await todas<any>((a, b) => sb.from('movimentacoes').select('id, data, motivo, quantidade, valor_centavos, observacao, variantes(cor, produtos(nome))')
-      .gte('data', de).lte('data', ate).order('id').range(a, b)))
+    ], await sql(`select m.*, v.cor, p.nome from movimentacoes m join variantes v on v.id = m.variante_id
+      join produtos p on p.id = v.produto_id where m.data between $1 and $2 order by m.id`, [de, ate]))
   })
   return (
     <div className="space-y-6">

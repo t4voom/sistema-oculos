@@ -8,8 +8,7 @@ let db: PGlite
 
 beforeAll(async () => {
   db = new PGlite()
-  await db.exec(readFileSync('tests/stubs.sql', 'utf8'))
-  for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'))
+  for (const f of readdirSync('banco').sort()) await db.exec(readFileSync(`banco/${f}`, 'utf8'))
   await db.exec(`insert into auth.users values ('${EU}'), ('${OUTRO}')`)
 }, 60_000)
 beforeEach(async () => { await db.exec('begin'); await entrar(EU) })

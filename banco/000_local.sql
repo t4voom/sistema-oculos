@@ -1,4 +1,4 @@
--- Imita o mínimo do Supabase (login e fotos) para testar as migrations localmente.
+-- Prepara o Postgres embutido: usuário único local e o mínimo que 001 espera.
 create role anon nologin; create role authenticated nologin;
 create schema auth; create schema storage;
 create table auth.users (id uuid primary key);
@@ -15,3 +15,5 @@ grant all on storage.objects to authenticated;
 -- O Supabase libera tudo por padrão; a migration precisa fechar.
 alter default privileges in schema public grant all on tables to anon, authenticated;
 alter default privileges in schema public grant all on functions to anon, authenticated;
+
+create table public.fotos (path text primary key, dados text not null);
