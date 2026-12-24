@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { CANAIS, FORMAS, TAXAS_PADRAO, data, hoje, reais, rpc, taxaCanal, type Estoque, type Venda } from '../lib'
+import { TAXAS_PADRAO, taxaCanal } from '../calculo'
+import { CANAIS, FORMAS, data, hoje, reais, rpc, type Estoque, type Venda } from '../lib'
 import { sql } from '../banco'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Escolher, Etiqueta, Foto, Inteiro, Janela, Marcar, Opcoes, Titulo, Vazio, useAcao, useConfig, useEstoque, useRascunho } from '../ui'
 

@@ -57,7 +57,7 @@ export function Produtos() {
           </ul>
       }}</Carregar>
       <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm text-suave">
-        <p>A diferença ainda não desconta as taxas de venda.</p>
+        <p>A diferença ainda não desconta as taxas de venda. <Link className="font-medium text-destaque underline" to="/calculadora">Calcular com as taxas</Link></p>
         <button className="min-h-11 font-medium text-destaque" onClick={() => setArquivados(!arquivados)}>{arquivados ? 'Voltar aos ativos' : 'Ver arquivados'}</button>
       </div>
     </>
@@ -289,6 +289,7 @@ export function ProdutoDetalhe() {
       return (
         <div className="space-y-4">
           <Titulo voltar="/produtos" acao={<div className="flex gap-2">
+            {!p.arquivado_em && cores.length > 0 && <Link className="botao" to={`/calculadora?oculos=${id}`}>Calcular venda</Link>}
             <button className="botao" onClick={() => setJanela({ tipo: 'editar' })}>Editar</button>
             <button className="botao" aria-label="Mais opções do óculos" onClick={() => setJanela({ tipo: 'menu' })}>⋯</button>
           </div>}>{p.nome}</Titulo>

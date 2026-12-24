@@ -10,6 +10,7 @@ const TRACOS: Record<string, string> = {
   mais: 'M4 7h16M4 12h16M4 17h16',
   links: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1',
   relatorios: 'M5 20v-8M12 20V5M19 20v-11M3 20h18', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
+  calculadora: 'M6 3h12v18H6zM9 7h6M9 12h.1M12 12h.1M15 12h.1M9 16h.1M12 16h.1M15 16h.1',
   ajuda: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800v.1', voltar: 'M15 5l-7 7 7 7',
 }
 export const Icone = ({ nome, tam = 'size-6' }: { nome: string; tam?: string }) => (

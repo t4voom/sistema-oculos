@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query'
 import { sql } from './banco'
+import { completarTaxas } from './calculo'
 
 export const cache = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: false, networkMode: 'always' }, mutations: { networkMode: 'always' } } })
 
@@ -38,27 +39,12 @@ export type Link = {
 /** Faixa por preço da peça: vale até `ate` (nulo = sem limite). bp = centésimos de por cento. */
 export type Faixa = { ate: number | null; bp: number; fixo: number }
 export type Config = { taxa_cartao_bp: number; taxas_canais: Record<string, Faixa[]>; ultimo_backup_em: string | null }
-// Shopee: tabela divulgada para outubro de 2026. Mercado Livre: anúncio Clássico, sem o envio. Editáveis em Ajustes.
-export const TAXAS_PADRAO: Record<string, Faixa[]> = {
-  shopee: [{ ate: 7999, bp: 2000, fixo: 450 }, { ate: 9999, bp: 1400, fixo: 1600 }, { ate: 19999, bp: 1400, fixo: 2000 }, { ate: null, bp: 1400, fixo: 2600 }],
-  mercado_livre: [{ ate: null, bp: 1400, fixo: 0 }],
-}
 export const buscarConfig = async (): Promise<Config> => {
   const [c] = await sql<Config>('select taxa_cartao_bp, taxas_canais, ultimo_backup_em from configuracoes')
-  return { taxa_cartao_bp: c?.taxa_cartao_bp ?? 0, taxas_canais: { ...TAXAS_PADRAO, ...c?.taxas_canais }, ultimo_backup_em: c?.ultimo_backup_em ?? null }
+  return { taxa_cartao_bp: c?.taxa_cartao_bp ?? 0, taxas_canais: completarTaxas(c?.taxas_canais), ultimo_backup_em: c?.ultimo_backup_em ?? null }
 }
 export const salvarConfig = (coluna: keyof Config, valor: unknown) =>
   sql(`insert into configuracoes (${coluna}) values ($1) on conflict (user_id) do update set ${coluna} = excluded.${coluna}`, [valor])
-/** Taxa estimada: a faixa depende do preço de cada peça já com o desconto. */
-export function taxaCanal(faixas: Faixa[], itens: { quantidade: number; preco: number }[], desconto: number) {
-  const bruto = itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
-  if (bruto <= desconto) return 0
-  return itens.reduce((s, i) => {
-    const preco = i.preco * (1 - desconto / bruto)
-    const f = faixas.find((x) => x.ate === null || Math.round(preco) <= x.ate) ?? faixas[faixas.length - 1]
-    return s + i.quantidade * Math.min(Math.round(preco), Math.round((preco * f.bp) / 10000) + f.fixo)
-  }, 0)
-}
 
 // ---- banco
 /** Chama uma função do banco com parâmetros nomeados. */

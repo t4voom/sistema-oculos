@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { gerarBackup, restaurarBackup } from '../banco'
-import { TAXAS_PADRAO, baixar, data, hoje, reais, salvarConfig, type Config, type Faixa } from '../lib'
+import { TAXAS_PADRAO } from '../calculo'
+import { baixar, data, hoje, reais, salvarConfig, type Config, type Faixa } from '../lib'
 import { VERSAO } from '../versao'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Icone, Opcoes, Titulo, useAcao, useConfig } from '../ui'
 
 export function Mais() {
-  const itens = [['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
+  const itens = [['/calculadora', 'calculadora', 'Calculadora', 'Vale a pena vender na Shopee ou no Mercado Livre?'], ['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
   return (
     <>
       <Titulo>Mais</Titulo>
@@ -22,6 +23,7 @@ export function Ajuda() {
   const passos: [string, string, string, string][] = [
     ['Guarde o link de onde você compra', 'Cole o endereço e coloque quanto pagou. Depois toque em “Virar óculos”.', '/links', 'Ir para os links'],
     ['Chegaram os óculos? Aumente o estoque', 'Abra o óculos e toque em “Chegou mais”. O valor pago vem do link.', '/produtos', 'Ver óculos'],
+    ['Vai anunciar? Faça a conta antes', 'A calculadora mostra quanto sobra na Shopee e no Mercado Livre.', '/calculadora', 'Abrir calculadora'],
     ['Vendeu? Registre a venda', 'Escolha o óculos, onde vendeu e confira o lucro antes de concluir. O estoque baixa sozinho.', '/vendas/nova', 'Registrar venda'],
     ['Salve um backup toda semana', 'Os dados ficam só neste aparelho. Guarde o arquivo no e-mail ou na nuvem.', '/ajustes', 'Ir para o backup'],
   ]
@@ -85,7 +87,7 @@ function TaxasCanal({ nome, canal, config }: { nome: string; canal: string; conf
           <legend className="mb-1 text-sm text-suave">{fs.length === 1 ? 'Todas as vendas' : f.ate === null ? `A partir de ${reais((fs[i - 1].ate ?? 0) + 1)}` : i === 0 ? `Até ${reais(f.ate)}` : `De ${reais(fs[i - 1].ate! + 1)} a ${reais(f.ate)}`}</legend>
           <div className="grid grid-cols-2 gap-3">
             <Campo rotulo="Comissão (%)"><input className="campo" inputMode="decimal" value={f.pct} onChange={(e) => mudar(i, { pct: e.target.value })} /></Campo>
-            <Campo rotulo="Fixo por peça"><Dinheiro valor={f.fixo} mudar={(fixo) => mudar(i, { fixo })} /></Campo>
+            <Campo rotulo={canal === 'mercado_livre' ? 'Envio por peça' : 'Fixo por peça'}><Dinheiro valor={f.fixo} mudar={(fixo) => mudar(i, { fixo })} /></Campo>
           </div>
         </fieldset>))}
       <Erro erro={a.error} />
