@@ -255,6 +255,15 @@ test('preço do link vira o custo de todas as cores, sem mudar vendas feitas', a
   await falha(aplicar, /não encontrado/)
 })
 
+test('rastreio da compra: só o dono muda, e só etapas válidas', async () => {
+  const v = await variante(); const id = await comprar([[v, 2, 1300]], 200)
+  expect((await um('select etapa from compras where id = $1', [id])).etapa).toBe('comprado')
+  await db.query(`update compras set etapa = 'enviado', rastreio = 'LB1CN' where id = $1`, [id])
+  await falha(() => db.query(`update compras set etapa = 'lua' where id = $1`, [id]), /etapa/)
+  await entrar(OUTRO)
+  expect((await db.query(`update compras set etapa = 'entrega' where id = $1`, [id])).affectedRows).toBe(0)
+})
+
 test('data no futuro é recusada', async () => {
   const v = await variante(); await entrada(v, 1, 1)
   await falha(() => vender([[v, 1, 100]], { data: '2999-01-01' }), /futuro/)
@@ -302,7 +311,7 @@ test('atualizar da versão anterior preserva os dados', async () => {
   await d.exec(`insert into produtos (id, nome) values ('${q}', 'Com link'); insert into variantes (id, produto_id, cor) values ('${w}', '${q}', 'Azul');
     select movimentar_estoque('${w}', 2, 'estoque_inicial', 5000);
     insert into links (titulo, url, preco_centavos, produto_id) values ('l', 'https://x.co', 1300, '${q}')`)
-  for (const f of ['002_canais_e_custos', '003_custo_do_link']) await d.exec(readFileSync(`banco/${f}.sql`, 'utf8'))
+  for (const f of ['002_canais_e_custos', '003_custo_do_link', '004_rastreio']) await d.exec(readFileSync(`banco/${f}.sql`, 'utf8'))
   expect((await d.query('select valor_estoque_centavos::int v from variantes where id = $1', [w])).rows).toEqual([{ v: 2600 }])
   expect((await d.query('select canal, lucro_centavos::int l from vw_vendas')).rows).toEqual([{ canal: 'direto', l: 3766 }])
   expect((await d.query('select custo_centavos::int c from vw_estoque where id = $1', [v])).rows).toEqual([{ c: 1234 }])

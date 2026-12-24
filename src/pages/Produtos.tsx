@@ -219,6 +219,7 @@ function Movimentar({ v, doLink, entrada, fechar }: { v: Estoque; doLink: boolea
         {!entrada && <Opcoes rotulo="Tipo" opcoes={{ saida: 'Tirar', entrada: 'Colocar' }} valor={sentido} mudar={(s) => { setSentido(s); setMotivo(s === 'saida' ? 'defeito' : 'ajuste') }} />}
         {sentido === 'saida' && <Campo rotulo="Motivo"><select className="campo" value={motivo} onChange={(e) => setMotivo(e.target.value)}>{['defeito', 'brinde', 'perda', 'ajuste'].map((m) => <option key={m} value={m}>{MOTIVOS[m]}</option>)}</select></Campo>}
         <Campo rotulo={sentido === 'entrada' ? 'Quantos chegaram' : 'Quantidade'}><Inteiro min={1} valor={quantidade} mudar={setQuantidade} /></Campo>
+        {sentido === 'entrada' && <p className="rounded-2xl bg-aviso p-3 text-sm">Registrou em Compras? Dê entrada por lá, para não contar duas vezes.</p>}
         {sentido === 'entrada' && doLink && <p className="text-suave">Paguei {reais(v.custo_centavos)} em cada, pelo preço do link. Se mudou, edite o link.</p>}
         {sentido === 'entrada' && !doLink && <Campo rotulo="Quanto paguei em cada"><Dinheiro valor={custo} mudar={setCusto} /></Campo>}
         <Campo rotulo="Observação"><input className="campo" value={obs} onChange={(e) => setObs(e.target.value)} /></Campo>

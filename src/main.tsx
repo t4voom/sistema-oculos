@@ -7,6 +7,7 @@ import { abrir } from './banco'
 import { cache } from './lib'
 import { Ajuda, Ajustes, Mais } from './pages/Ajustes'
 import { Calculadora } from './pages/Calculadora'
+import { CompraDetalhe, Compras, NovaCompra } from './pages/Compras'
 import { Inicio } from './pages/Inicio'
 import { Links } from './pages/Links'
 import { ProdutoDetalhe, ProdutoForm, Produtos } from './pages/Produtos'
@@ -17,7 +18,7 @@ import { AvisoVersao } from './versao'
 
 const MENU: [string, string, string, string][] = [
   // rota, nome, ícone, onde aparece
-  ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/links', 'Links', 'links', ''],
+  ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/links', 'Links', 'links', ''], ['/compras', 'Compras', 'compras', ''],
   ['/mais', 'Mais', 'mais', 'celular'], ['/calculadora', 'Calculadora', 'calculadora', 'computador'],
   ['/relatorios', 'Relatórios', 'relatorios', 'computador'], ['/ajustes', 'Ajustes', 'ajustes', 'computador'],
   ['/ajuda', 'Como usar', 'ajuda', 'computador'],
@@ -39,7 +40,7 @@ function App() {
           <Link to="/" className="mr-auto flex items-center gap-2 font-bold"><img src="./icone.svg" alt="" className="size-7 rounded-lg" /><span className="max-lg:hidden">Óculos</span></Link>
           {MENU.filter((m) => m[3] !== 'celular').map(([rota, nome]) => (
             <NavLink key={rota} to={rota} end={rota === '/'} className={({ isActive }) =>
-              `flex min-h-10 items-center rounded-full px-2 text-sm whitespace-nowrap transition lg:px-4 ${isActive ? 'bg-destaque font-semibold text-sobre' : 'hover:bg-campo'}`}>{nome}</NavLink>))}
+              `flex min-h-10 items-center rounded-full px-2 text-sm whitespace-nowrap transition lg:px-3 xl:px-4 ${rota === '/ajuda' ? 'max-lg:hidden' : ''} ${isActive ? 'bg-destaque font-semibold text-sobre' : 'hover:bg-campo'}`}>{nome}</NavLink>))}
         </nav>
       </header>
       <nav aria-label="Principal" className="vidro fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex rounded-[1.75rem] p-1.5 md:hidden">
@@ -56,6 +57,9 @@ function App() {
           <Route path="/produtos" element={<Produtos />} />
           <Route path="/produtos/novo" element={<ProdutoForm />} />
           <Route path="/produtos/:id" element={<ProdutoDetalhe />} />
+          <Route path="/compras" element={<Compras />} />
+          <Route path="/compras/nova" element={<NovaCompra />} />
+          <Route path="/compras/:id" element={<CompraDetalhe />} />
           <Route path="/links" element={<Links />} />
           <Route path="/vendas" element={<Vendas />} />
           <Route path="/vendas/nova" element={<NovaVenda />} />

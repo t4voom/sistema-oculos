@@ -30,6 +30,10 @@ export type Venda = {
   observacao: string | null; cancelada_em: string | null; descricao: string | null; pecas: number; total_centavos: number
   custo_centavos: number; taxa_centavos: number; pago_centavos: number; saldo_centavos: number; lucro_centavos: number; canal: string
 }
+export type Compra = {
+  id: string; data: string; fornecedor: string | null; frete_centavos: number; impostos_centavos: number; pecas: number; recebidas: number
+  total_centavos: number; status: string; etapa: string; rastreio: string | null; previsao: string | null; fotos: string[]
+}
 export type Link = {
   id: string; produto_id: string | null; titulo: string; url: string; fornecedor: string | null
   preco_centavos: number | null; observacao: string | null; arquivado_em: string | null

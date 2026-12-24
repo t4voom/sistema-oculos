@@ -22,13 +22,13 @@ export function Mais() {
 export function Ajuda() {
   const passos: [string, string, string, string][] = [
     ['Guarde o link de onde você compra', 'Cole o endereço e coloque quanto pagou. Depois toque em “Virar óculos”.', '/links', 'Ir para os links'],
-    ['Chegaram os óculos? Aumente o estoque', 'Abra o óculos e toque em “Chegou mais”. O valor pago vem do link.', '/produtos', 'Ver óculos'],
+    ['Comprou? Registre e espere chegar', 'Escolha quantos de cada e guarde o código de rastreio. Quando chegar, toque em “Chegou” e o estoque aumenta.', '/compras/nova', 'Montar compra'],
     ['Vai anunciar? Faça a conta antes', 'A calculadora mostra quanto sobra na Shopee e no Mercado Livre.', '/calculadora', 'Abrir calculadora'],
     ['Vendeu? Registre a venda', 'Escolha o óculos, onde vendeu e confira o lucro antes de concluir. O estoque baixa sozinho.', '/vendas/nova', 'Registrar venda'],
     ['Salve um backup toda semana', 'Os dados ficam só neste aparelho. Guarde o arquivo no e-mail ou na nuvem.', '/ajustes', 'Ir para o backup'],
   ]
   const palavras = [
-    ['Paguei', 'O valor que está no link de compra do óculos. Se pagou frete, some a parte de cada peça. Mudou o preço no link, muda aqui.'],
+    ['Paguei', 'O valor que está no link de compra do óculos. Se a compra teve frete ou imposto, a parte de cada peça é somada quando ela chega. Mudou o preço no link, volta a valer o do link.'],
     ['Diferença', 'Preço de venda menos o que você pagou. Ainda não desconta as taxas.'],
     ['Lucro', 'O que sobra da venda depois do custo e das taxas do cartão ou da plataforma. Embalagem, anúncios e impostos sobre a venda não entram.'],
     ['Fiado', 'Venda que o cliente paga depois. Conta como vendida no dia da venda, e o que falta aparece em “A receber”.'],

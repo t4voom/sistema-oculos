@@ -22,7 +22,8 @@ export function LinkForm({ link, produtoId, titulo, preco, fechar }:
     const id = link?.id ?? novoId
     if (link) await sql(`update links set ${colunas} = ($1, $2, $3, $4, $5, $6) where id = $7`, [...v, link.id])
     else await sql('insert into links (id, titulo, url, fornecedor, preco_centavos, observacao, produto_id) values ($7, $1, $2, $3, $4, $5, $6)', [...v, id])
-    await rpc('usar_preco_do_link', { p_link: id })
+    // Só quando muda: senão apagaria o frete que uma compra somou ao “Paguei”.
+    if (!link || link.preco_centavos !== (f.preco || null) || (link.produto_id ?? '') !== f.produto_id) await rpc('usar_preco_do_link', { p_link: id })
   }, fechar)
   return (
     <Janela titulo={link ? 'Editar link' : 'Novo link'} fechar={fechar}>
@@ -30,7 +31,7 @@ export function LinkForm({ link, produtoId, titulo, preco, fechar }:
         <Campo rotulo="Endereço (URL)"><input className="campo" required inputMode="url" value={f.url} onChange={(e) => setF((f) => ({ ...f, url: e.target.value }))} /></Campo>
         <Campo rotulo="Título"><input className="campo" required value={f.titulo} onChange={(e) => setF((f) => ({ ...f, titulo: e.target.value }))} /></Campo>
         <Campo rotulo="Fornecedor"><input className="campo" value={f.fornecedor} onChange={(e) => setF((f) => ({ ...f, fornecedor: e.target.value }))} /></Campo>
-        <Campo rotulo="Quanto paguei em cada" dica="Vira o “Paguei” do óculos ligado. Se teve frete, some a parte de cada peça."><Dinheiro valor={f.preco} mudar={(preco) => setF((f) => ({ ...f, preco }))} /></Campo>
+        <Campo rotulo="Quanto paguei em cada" dica="Vira o “Paguei” do óculos ligado. Coloque só o preço da peça: frete e imposto entram na tela Compras."><Dinheiro valor={f.preco} mudar={(preco) => setF((f) => ({ ...f, preco }))} /></Campo>
         <Campo rotulo="Óculos ligado"><select className="campo" value={f.produto_id} onChange={(e) => setF((f) => ({ ...f, produto_id: e.target.value }))}>
           <option value="">Nenhum ainda</option>{[...produtos].map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></Campo>
         <Campo rotulo="Observação"><textarea className="campo" rows={2} value={f.observacao} onChange={(e) => setF((f) => ({ ...f, observacao: e.target.value }))} /></Campo>
