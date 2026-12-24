@@ -4,12 +4,10 @@ declare const __VERSAO__: string
 export const VERSAO = __VERSAO__
 
 const sw = import.meta.env.PROD ? navigator.serviceWorker : undefined
-const tinhaVersao = Boolean(sw?.controller)
+let tinhaVersao = Boolean(sw?.controller)
 let avisar = () => {}
 let nova = false
-sw?.addEventListener('message', (e) => { if (e.data === 'versao-nova') (e.source as ServiceWorker | null)?.postMessage('atual') })
-sw?.addEventListener('controllerchange', () => { if (tinhaVersao) { nova = true; avisar() } })
-sw?.startMessages()
+sw?.addEventListener('controllerchange', () => { if (tinhaVersao) { nova = true; avisar() } tinhaVersao = true })
 void sw?.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((r) => {
   // Aplicativo na tela inicial fica aberto por dias: procura versão nova sempre que volta à frente.
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}) })

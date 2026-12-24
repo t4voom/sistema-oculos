@@ -51,8 +51,8 @@ export function useRascunho<T extends object>(chave: string, vazio: () => T) {
   const [v, setV] = useState<T>(() => {
     try { return { ...vazio(), ...JSON.parse(localStorage.getItem(chave) ?? '{}') } } catch { return vazio() }
   })
-  const mudar = (m: Partial<T>) => setV((antes) => {
-    const novo = { ...antes, ...m }
+  const mudar = (m: Partial<T> | ((antes: T) => Partial<T>)) => setV((antes) => {
+    const novo = { ...antes, ...(typeof m === 'function' ? m(antes) : m) }
     try { localStorage.setItem(chave, JSON.stringify(novo)) } catch { /* sem espaço: segue sem rascunho */ }
     return novo
   })

@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useRef, useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode, type Dispatch, type SetStateAction } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { MOTIVOS, data, enviarFoto, reais, rpc, type Estoque, type Link as LinkCompra } from '../lib'
 import { sql } from '../banco'
@@ -67,18 +67,18 @@ export function Produtos() {
 const Detalhes = ({ children }: { children: ReactNode }) => (
   <details className="cartao group"><summary className="min-h-6 font-medium">Mais detalhes (opcional)</summary><div className="mt-4 space-y-4">{children}</div></details>
 )
-const Uv = ({ f, setF }: { f: Dados; setF: (d: Dados) => void }) => (
-  <Marcar valor={f.uv_confirmado} mudar={(uv_confirmado) => setF({ ...f, uv_confirmado })}>Tenho certeza de que a lente tem proteção UV</Marcar>
+const Uv = ({ f, setF }: { f: Dados; setF: Dispatch<SetStateAction<Dados>> }) => (
+  <Marcar valor={f.uv_confirmado} mudar={(uv_confirmado) => setF((f) => ({ ...f, uv_confirmado }))}>Tenho certeza de que a lente tem proteção UV</Marcar>
 )
-function CamposExtras({ f, setF }: { f: Dados; setF: (d: Dados) => void }) {
+function CamposExtras({ f, setF }: { f: Dados; setF: Dispatch<SetStateAction<Dados>> }) {
   return (
     <>
       <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Marca"><input className="campo" value={f.marca} onChange={(e) => setF({ ...f, marca: e.target.value })} /></Campo>
-        <Campo rotulo="Formato"><input className="campo" placeholder="Redondo, aviador…" value={f.formato} onChange={(e) => setF({ ...f, formato: e.target.value })} /></Campo>
+        <Campo rotulo="Marca"><input className="campo" value={f.marca} onChange={(e) => setF((f) => ({ ...f, marca: e.target.value }))} /></Campo>
+        <Campo rotulo="Formato"><input className="campo" placeholder="Redondo, aviador…" value={f.formato} onChange={(e) => setF((f) => ({ ...f, formato: e.target.value }))} /></Campo>
       </div>
-      <Marcar valor={f.polarizado} mudar={(polarizado) => setF({ ...f, polarizado })}>Lente polarizada</Marcar>
-      <Campo rotulo="Descrição"><textarea className="campo" rows={2} value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} /></Campo>
+      <Marcar valor={f.polarizado} mudar={(polarizado) => setF((f) => ({ ...f, polarizado }))}>Lente polarizada</Marcar>
+      <Campo rotulo="Descrição"><textarea className="campo" rows={2} value={f.descricao} onChange={(e) => setF((f) => ({ ...f, descricao: e.target.value }))} /></Campo>
     </>
   )
 }
@@ -116,7 +116,7 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
     await f()
     feito.current.add(nome)
   }
-  const mudar = (i: number, m: Partial<Cor>) => setCores(cores.map((c, j) => (j === i ? { ...c, ...m } : c)))
+  const mudar = (i: number, m: Partial<Cor>) => setCores((cores) => cores.map((c, j) => (j === i ? { ...c, ...m } : c)))
   const a = useAcao(async () => {
     if (custo === 0 && cores.some((c) => c.quantidade > 0)) throw new Error('Informe quanto você pagou em cada peça.')
     for (const { foto } of cores) if (foto && !fotos.current.has(foto)) fotos.current.set(foto, await enviarFoto(foto))
@@ -136,10 +136,10 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
       <Titulo voltar="/produtos">Novo óculos</Titulo>
       {link && <p className="text-suave">A partir do link “{link.titulo}”. O valor pago veio de lá.</p>}
       <div className="cartao space-y-4">
-        <Campo rotulo="Nome"><input className="campo" required placeholder="Ex.: Aviador polarizado" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
+        <Campo rotulo="Nome"><input className="campo" required placeholder="Ex.: Aviador polarizado" value={f.nome} onChange={(e) => setF((f) => ({ ...f, nome: e.target.value }))} /></Campo>
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Quanto paguei"><Dinheiro valor={custo} mudar={setCusto} /></Campo>
-          <Campo rotulo="Por quanto vendo"><Dinheiro valor={f.preco_centavos} mudar={(preco_centavos) => setF({ ...f, preco_centavos })} /></Campo>
+          <Campo rotulo="Por quanto vendo"><Dinheiro valor={f.preco_centavos} mudar={(preco_centavos) => setF((f) => ({ ...f, preco_centavos }))} /></Campo>
         </div>
         {custo > 0 && f.preco_centavos > 0 && <Precos custo={custo} preco={f.preco_centavos} />}
         <Uv f={f} setF={setF} />
@@ -153,9 +153,9 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
           </div>
           <EscolherFoto arquivo={c.foto} mudar={(foto) => mudar(i, { foto })} />
           <Campo rotulo="Avisar quando restarem" dica="0 = não avisar"><Inteiro valor={c.minimo} mudar={(minimo) => mudar(i, { minimo })} /></Campo>
-          {cores.length > 1 && <button type="button" className="botao" onClick={() => setCores(cores.filter((_, j) => j !== i))}>Remover cor</button>}
+          {cores.length > 1 && <button type="button" className="botao" onClick={() => setCores((cores) => cores.filter((_, j) => j !== i))}>Remover cor</button>}
         </fieldset>))}
-      <button type="button" className="botao w-full" onClick={() => setCores([...cores, corNova()])}>+ Outra cor</button>
+      <button type="button" className="botao w-full" onClick={() => setCores((cores) => [...cores, corNova()])}>+ Outra cor</button>
       <Detalhes><CamposExtras f={f} setF={setF} /></Detalhes>
       <Erro erro={a.error} />
       <button className="botao botao-principal min-h-14 w-full text-lg" disabled={a.isPending}>{a.isPending ? 'Salvando…' : 'Salvar óculos'}</button>
@@ -169,8 +169,8 @@ function EditarProduto({ p, fechar }: { p: Produto; fechar: () => void }) {
   return (
     <Janela titulo="Editar óculos" fechar={fechar}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
-        <Campo rotulo="Nome"><input className="campo" required value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
-        <Campo rotulo="Por quanto vendo"><Dinheiro valor={f.preco_centavos} mudar={(preco_centavos) => setF({ ...f, preco_centavos })} /></Campo>
+        <Campo rotulo="Nome"><input className="campo" required value={f.nome} onChange={(e) => setF((f) => ({ ...f, nome: e.target.value }))} /></Campo>
+        <Campo rotulo="Por quanto vendo"><Dinheiro valor={f.preco_centavos} mudar={(preco_centavos) => setF((f) => ({ ...f, preco_centavos }))} /></Campo>
         <Uv f={f} setF={setF} />
         <CamposExtras f={f} setF={setF} />
         <Erro erro={a.error} />

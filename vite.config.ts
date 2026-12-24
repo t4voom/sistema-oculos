@@ -14,7 +14,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false, // registrado em src/versao.tsx
       // O banco (Postgres embutido) também fica guardado, para abrir sem internet.
-      workbox: { skipWaiting: true, clientsClaim: true, importScripts: ['atualizar.js'], globPatterns: ['**/*.{js,css,html,svg,png,wasm,data}'], maximumFileSizeToCacheInBytes: 30_000_000 },
+      workbox: { skipWaiting: true, clientsClaim: true, globPatterns: ['**/*.{js,css,html,svg,png,wasm,data}'], maximumFileSizeToCacheInBytes: 30_000_000 },
       manifest: {
         name: 'Óculos: vendas e estoque',
         short_name: 'Óculos',

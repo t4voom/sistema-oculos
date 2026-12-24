@@ -76,7 +76,7 @@ function TaxasCanal({ nome, canal, config }: { nome: string; canal: string; conf
     const novas: Faixa[] = fs.map((f) => ({ ate: f.ate, bp: paraBp(f.pct), fixo: f.fixo }))
     await salvarConfig('taxas_canais', { ...config.taxas_canais, [canal]: novas })
   })
-  const mudar = (i: number, m: object) => setFs(fs.map((f, j) => (j === i ? { ...f, ...m } : f)))
+  const mudar = (i: number, m: object) => setFs((fs) => fs.map((f, j) => (j === i ? { ...f, ...m } : f)))
   return (
     <form className="cartao space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
       <h2 className="font-bold">{nome}</h2>

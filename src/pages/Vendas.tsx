@@ -73,7 +73,7 @@ export function NovaVenda() {
   const passo = r.itens.length === 0 ? 1 : r.passo
   const irPara = (n: number) => { mudar({ passo: n }); window.scrollTo(0, 0) }
   const itens = r.itens.map((i) => ({ ...i, v: estoque.data?.find((v) => v.id === i.id) }))
-  const mudarItem = (id: string, m: object) => mudar({ itens: r.itens.map((x) => (x.id === id ? { ...x, ...m } : x)), taxa: null })
+  const mudarItem = (id: string, m: object) => mudar((r) => ({ itens: r.itens.map((x) => (x.id === id ? { ...x, ...m } : x)), taxa: null }))
   const fiado = r.canal === 'direto' && r.forma === 'fiado'
   const bruto = r.itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
   const total = bruto - r.desconto
@@ -107,7 +107,7 @@ export function NovaVenda() {
           <div key={x.id} className="cartao space-y-3">
             <div className="flex items-center gap-3"><Foto path={x.v?.foto_path ?? null} />
               <span className="min-w-0 flex-1"><b className="block">{x.v?.produto}</b><span className="text-sm text-suave">{x.v?.cor} · {x.v?.quantidade} em estoque</span></span>
-              <button type="button" className="botao" onClick={() => mudar({ itens: r.itens.filter((i) => i.id !== x.id), taxa: null })}>Tirar</button></div>
+              <button type="button" className="botao" onClick={() => mudar((r) => ({ itens: r.itens.filter((i) => i.id !== x.id), taxa: null }))}>Tirar</button></div>
             <div className="grid grid-cols-2 gap-3">
               <Campo rotulo="Quantidade"><Inteiro min={1} max={Math.max(1, x.v?.quantidade ?? 99999)} valor={x.quantidade} mudar={(quantidade) => mudarItem(x.id, { quantidade })} /></Campo>
               <Campo rotulo="Vendi cada por"><Dinheiro valor={x.preco} mudar={(preco) => mudarItem(x.id, { preco })} /></Campo>

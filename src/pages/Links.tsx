@@ -27,13 +27,13 @@ export function LinkForm({ link, produtoId, titulo, preco, fechar }:
   return (
     <Janela titulo={link ? 'Editar link' : 'Novo link'} fechar={fechar}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
-        <Campo rotulo="Endereço (URL)"><input className="campo" required inputMode="url" value={f.url} onChange={(e) => setF({ ...f, url: e.target.value })} /></Campo>
-        <Campo rotulo="Título"><input className="campo" required value={f.titulo} onChange={(e) => setF({ ...f, titulo: e.target.value })} /></Campo>
-        <Campo rotulo="Fornecedor"><input className="campo" value={f.fornecedor} onChange={(e) => setF({ ...f, fornecedor: e.target.value })} /></Campo>
-        <Campo rotulo="Quanto paguei em cada" dica="Vira o “Paguei” do óculos ligado. Se teve frete, some a parte de cada peça."><Dinheiro valor={f.preco} mudar={(preco) => setF({ ...f, preco })} /></Campo>
-        <Campo rotulo="Óculos ligado"><select className="campo" value={f.produto_id} onChange={(e) => setF({ ...f, produto_id: e.target.value })}>
+        <Campo rotulo="Endereço (URL)"><input className="campo" required inputMode="url" value={f.url} onChange={(e) => setF((f) => ({ ...f, url: e.target.value }))} /></Campo>
+        <Campo rotulo="Título"><input className="campo" required value={f.titulo} onChange={(e) => setF((f) => ({ ...f, titulo: e.target.value }))} /></Campo>
+        <Campo rotulo="Fornecedor"><input className="campo" value={f.fornecedor} onChange={(e) => setF((f) => ({ ...f, fornecedor: e.target.value }))} /></Campo>
+        <Campo rotulo="Quanto paguei em cada" dica="Vira o “Paguei” do óculos ligado. Se teve frete, some a parte de cada peça."><Dinheiro valor={f.preco} mudar={(preco) => setF((f) => ({ ...f, preco }))} /></Campo>
+        <Campo rotulo="Óculos ligado"><select className="campo" value={f.produto_id} onChange={(e) => setF((f) => ({ ...f, produto_id: e.target.value }))}>
           <option value="">Nenhum ainda</option>{[...produtos].map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></Campo>
-        <Campo rotulo="Observação"><textarea className="campo" rows={2} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></Campo>
+        <Campo rotulo="Observação"><textarea className="campo" rows={2} value={f.observacao} onChange={(e) => setF((f) => ({ ...f, observacao: e.target.value }))} /></Campo>
         <Erro erro={a.error} />
         <button className="botao botao-principal w-full" disabled={a.isPending}>Salvar link</button>
       </form>
