@@ -20,8 +20,8 @@ export default defineConfig({
         short_name: 'Óculos',
         lang: 'pt-BR',
         display: 'standalone',
-        background_color: '#f7f3ec',
-        theme_color: '#2a2420',
+        background_color: '#eaf6fb',
+        theme_color: '#cdebfa',
         icons: [
           { src: 'icone-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icone-512.png', sizes: '512x512', type: 'image/png' },

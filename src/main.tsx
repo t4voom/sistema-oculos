@@ -17,9 +17,9 @@ import { AvisoVersao } from './versao'
 const MENU: [string, string, string, string][] = [
   // rota, nome, ícone, onde aparece
   ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/links', 'Links', 'links', ''],
-  ['/mais', 'Mais', 'mais', 'md:hidden'],
-  ['/relatorios', 'Relatórios', 'relatorios', 'max-md:hidden'], ['/ajustes', 'Ajustes', 'ajustes', 'max-md:hidden'],
-  ['/ajuda', 'Como usar', 'ajuda', 'max-md:hidden'],
+  ['/mais', 'Mais', 'mais', 'celular'],
+  ['/relatorios', 'Relatórios', 'relatorios', 'computador'], ['/ajustes', 'Ajustes', 'ajustes', 'computador'],
+  ['/ajuda', 'Como usar', 'ajuda', 'computador'],
 ]
 
 function App() {
@@ -32,17 +32,23 @@ function App() {
   if (erro) return <main className="mx-auto max-w-md space-y-3 p-6"><Erro erro={erro} /><button className="botao" onClick={() => location.reload()}>Tentar de novo</button></main>
   if (!pronto) return <p className="p-8 text-center text-suave" role="status">Abrindo… Na primeira vez pode demorar um pouco.</p>
   return (
-    <div className="mx-auto max-w-5xl md:grid md:grid-cols-[12rem_1fr]">
-      <nav aria-label="Principal" className="fixed inset-x-0 bottom-0 z-10 border-t border-linha bg-cartao pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:border-t-0 md:border-r md:p-3">
-        <ul className="flex md:flex-col md:gap-1">{MENU.map(([rota, nome, icone, onde]) => (
-          <li key={rota} className={`flex-1 md:flex-none ${onde}`}>
-            <NavLink to={rota} end={rota === '/'} className={({ isActive }) =>
-              `flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-xs md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base ${isActive ? 'font-bold text-destaque' : 'text-suave'}`}>
-              <Icone nome={icone} />{nome}
-            </NavLink>
-          </li>))}</ul>
+    <>
+      <header className="sticky top-0 z-10 hidden p-3 md:block">
+        <nav aria-label="Principal" className="vidro mx-auto flex max-w-6xl items-center gap-1 rounded-full p-1.5 pl-5">
+          <Link to="/" className="mr-auto flex items-center gap-2 font-bold"><img src="./icone.svg" alt="" className="size-7 rounded-lg" /><span className="max-lg:hidden">Óculos</span></Link>
+          {MENU.filter((m) => m[3] !== 'celular').map(([rota, nome]) => (
+            <NavLink key={rota} to={rota} end={rota === '/'} className={({ isActive }) =>
+              `flex min-h-10 items-center rounded-full px-3 text-sm whitespace-nowrap transition lg:px-4 ${isActive ? 'bg-destaque font-semibold text-sobre' : 'hover:bg-campo'}`}>{nome}</NavLink>))}
+        </nav>
+      </header>
+      <nav aria-label="Principal" className="vidro fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-10 flex rounded-[1.75rem] p-1.5 md:hidden">
+        {MENU.filter((m) => m[3] !== 'computador').map(([rota, nome, icone]) => (
+          <NavLink key={rota} to={rota} end={rota === '/'} className={({ isActive }) =>
+            `flex min-h-13 flex-1 flex-col items-center justify-center gap-0.5 rounded-[1.35rem] text-[0.7rem] ${isActive ? 'bg-destaque/10 font-semibold text-destaque' : 'text-suave'}`}>
+            <Icone nome={icone} />{nome}
+          </NavLink>))}
       </nav>
-      <main className="min-w-0 p-4 pb-28 md:p-6">
+      <main className="mx-auto max-w-6xl p-4 pt-[calc(1.25rem+env(safe-area-inset-top))] pb-32 md:px-6 md:pt-6 md:pb-16">
         <AvisoVersao />
         <Routes>
           <Route path="/" element={<Inicio />} />
@@ -60,7 +66,7 @@ function App() {
           <Route path="*" element={<Vazio>Página não encontrada. <Link className="underline" to="/">Voltar ao início</Link></Vazio>} />
         </Routes>
       </main>
-    </div>
+    </>
   )
 }
 

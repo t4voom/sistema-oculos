@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { gerarBackup, restaurarBackup } from '../banco'
 import { TAXAS_PADRAO, baixar, data, hoje, reais, salvarConfig, type Config, type Faixa } from '../lib'
 import { VERSAO } from '../versao'
-import { Campo, Carregar, Confirmar, Dinheiro, Erro, Icone, Titulo, useAcao, useConfig } from '../ui'
+import { Campo, Carregar, Confirmar, Dinheiro, Erro, Icone, Opcoes, Titulo, useAcao, useConfig } from '../ui'
 
 export function Mais() {
   const itens = [['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
@@ -33,10 +33,10 @@ export function Ajuda() {
     ['Arquivar', 'Esconde um óculos que você não vende mais, sem apagar o histórico.'],
   ]
   return (
-    <div className="max-w-xl space-y-6">
+    <div className="mx-auto max-w-xl space-y-6">
       <Titulo voltar="/mais">Como usar</Titulo>
       <ol className="space-y-3">{passos.map(([t, d, rota, botao], i) => (
-        <li key={t} className="cartao flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-aviso font-bold text-destaque">{i + 1}</span>
+        <li key={t} className="cartao flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-destaque font-bold text-sobre">{i + 1}</span>
           <div><b>{t}</b><p className="mt-1 text-suave">{d}</p><Link className="botao mt-3" to={rota}>{botao}</Link></div></li>))}</ol>
       <section><h2 className="mb-2 text-lg font-bold">O que significa</h2>
         <dl className="cartao space-y-3">{palavras.map(([p, d]) => <div key={p}><dt className="font-bold">{p}</dt><dd className="text-suave">{d}</dd></div>)}</dl></section>
@@ -120,13 +120,27 @@ function Backup({ ultimo }: { ultimo: string | null }) {
   )
 }
 
+function Aparencia() {
+  const [tema, setTema] = useState(() => localStorage.getItem('tema') ?? 'claro')
+  return (
+    <section className="cartao space-y-3"><h2 className="font-bold">Aparência</h2>
+      <Opcoes rotulo="Aparência" opcoes={{ claro: 'Claro', escuro: 'Escuro' }} valor={tema} mudar={(t) => {
+        setTema(t)
+        localStorage.setItem('tema', t)
+        document.documentElement.dataset.tema = t
+        document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!.content = t === 'escuro' ? '#12344a' : '#cdebfa'
+      }} /></section>
+  )
+}
+
 export function Ajustes() {
   const q = useConfig()
   return (
-    <div className="max-w-xl space-y-4">
+    <div className="mx-auto max-w-xl space-y-4">
       <Titulo voltar="/mais">Ajustes</Titulo>
       <Carregar q={q}>{(c) => <>
         <Backup ultimo={c.ultimo_backup_em} />
+        <Aparencia />
         <h2 className="pt-2 text-lg font-bold">Taxas</h2>
         <p className="text-suave">Usadas para calcular o seu lucro. As plataformas mudam as taxas: confira os valores no aplicativo delas.</p>
         <TaxasCanal nome="Shopee" canal="shopee" config={c} />

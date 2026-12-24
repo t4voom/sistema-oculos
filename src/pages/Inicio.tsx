@@ -14,7 +14,7 @@ export function Numero({ nome, valor, extra, tom = '' }: { nome: string; valor: 
   return (
     <div className={`cartao h-full ${tom}`}>
       <p className={`text-sm ${tom ? '' : 'text-suave'}`}>{nome}</p>
-      <p className="text-xl font-bold tabular-nums">{valor}</p>
+      <p className="text-2xl font-bold tracking-tight tabular-nums">{valor}</p>
       {extra && <p className={`text-sm ${tom ? '' : 'text-suave'}`}>{extra}</p>}
     </div>
   )
@@ -49,20 +49,23 @@ export function Inicio() {
         const dias = r.ultimo_backup ? Math.floor((Date.now() - Date.parse(r.ultimo_backup)) / 86_400_000) : 0
         return (
           <div className="space-y-4">
-            <section className="rounded-3xl bg-heroi p-5 text-white">
-              <p className="opacity-80">Lucro do mês</p>
-              <p className="text-4xl font-bold tabular-nums">{reais(r.mes_lucro_centavos)}</p>
-              <p className="mt-1 opacity-80">{reais(r.mes_centavos)} em {r.mes_vendas} {r.mes_vendas === 1 ? 'venda' : 'vendas'}</p>
+            <section className="relative overflow-hidden rounded-[2rem] bg-[image:var(--heroi)] p-6 pb-14 text-white shadow-[0_16px_40px_rgb(0_90_158/0.25)] md:p-10 md:pb-20">
+              <span aria-hidden className="absolute -top-10 -right-8 size-40 rounded-full bg-[#ffd166] shadow-[0_0_80px_30px_rgb(255_209_102/0.45)] md:top-6 md:right-16 md:size-44" />
+              <svg aria-hidden viewBox="0 0 1200 90" preserveAspectRatio="none" className="absolute inset-x-0 bottom-0 h-12 w-full md:h-16">
+                <path d="M0 40c150-40 300-40 450 0s300 40 450 0 200-34 300-14v64H0z" fill="#fff" opacity=".25" /><path d="M0 62c130-30 260-30 400 0s280 26 420 0 260-30 380-6v34H0z" fill="#fdf3dc" opacity=".9" /></svg>
+              <div className="relative"><p className="font-medium">Lucro do mês</p>
+                <p className="text-5xl font-bold tracking-tight tabular-nums md:text-7xl">{reais(r.mes_lucro_centavos)}</p>
+                <p className="mt-1">{reais(r.mes_centavos)} em {r.mes_vendas} {r.mes_vendas === 1 ? 'venda' : 'vendas'}</p>
+                <Link className="botao mt-5 min-h-12 bg-white! px-7 font-semibold text-[#005a9e]" to="/vendas/nova">Registrar venda</Link></div>
             </section>
-            <Link className="botao botao-principal min-h-14 w-full text-lg" to="/vendas/nova">Registrar venda</Link>
-            {dias >= 7 && <Link to="/ajustes" className="block rounded-2xl bg-aviso p-4"><b>Faz {dias} dias desde o último backup</b><span className="block">Toque para salvar um novo e não correr o risco de perder tudo.</span></Link>}
+            {dias >= 7 && <Link to="/ajustes" className="block rounded-3xl bg-aviso p-5"><b>Faz {dias} dias desde o último backup</b><span className="block">Toque para salvar um novo e não correr o risco de perder tudo.</span></Link>}
             <PrimeirosPassos r={r} />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <Numero nome="Vendido hoje" valor={reais(r.hoje_centavos)} extra={`${r.hoje_vendas} ${r.hoje_vendas === 1 ? 'venda' : 'vendas'}`} />
               <Link to="/produtos"><Numero nome="Em estoque" valor={`${r.estoque_pecas} ${r.estoque_pecas === 1 ? 'peça' : 'peças'}`} extra={`Paguei ${reais(r.estoque_centavos)}`} /></Link>
               <Link className="col-span-2 lg:col-span-1" to="/vendas?aberto=1"><Numero nome="A receber" valor={reais(r.a_receber_centavos)} extra={r.vencido_centavos > 0 && <span className="text-ruim">{reais(r.vencido_centavos)} vencido</span>} /></Link>
             </div>
-            {r.estoque_baixo.length > 0 && <section className="rounded-2xl bg-aviso p-4">
+            {r.estoque_baixo.length > 0 && <section className="rounded-3xl bg-aviso p-5">
               <h2 className="font-bold">Hora de recomprar</h2>
               <ul>{r.estoque_baixo.map((v) => (
                 <li key={v.id}><Link to={`/produtos/${v.produto_id}`} className="flex min-h-11 items-center justify-between gap-3">

@@ -20,9 +20,9 @@ export function AvisoVersao() {
   useEffect(() => { avisar = () => setTem(true); if (nova) setTem(true) }, [])
   if (!tem) return null
   return (
-    <div role="status" className="sticky top-2 z-20 mb-4 flex items-center justify-between gap-3 rounded-2xl bg-heroi p-3 pl-4 text-white shadow-lg">
+    <div role="status" className="sticky top-2 z-20 mb-4 flex items-center justify-between gap-3 rounded-full bg-[image:var(--heroi)] p-2 pl-5 text-white shadow-lg">
       <span>Há uma versão nova.</span>
-      <button className="botao botao-principal" onClick={() => location.reload()}>Atualizar</button>
+      <button className="botao bg-white! text-[#005a9e]" onClick={() => location.reload()}>Atualizar</button>
     </div>
   )
 }

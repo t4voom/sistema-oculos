@@ -1,33 +1,45 @@
 @import 'tailwindcss';
+@custom-variant dark (&:where([data-tema='escuro'], [data-tema='escuro'] *));
 
 :root {
-  color-scheme: light dark;
-  --fundo: #f7f3ec; --cartao: #ffffff; --texto: #25211d; --suave: #6d655d; --linha: #e2dcd3;
-  --destaque: #a94a08; --sobre: #ffffff; --bom: #176239; --ruim: #b3261e; --aviso: #fbecd6; --lucro: #e2f3e9; --prejuizo: #fbe3e1; --heroi: #2a2420;
+  color-scheme: light;
+  --fundo: #f4f8fa; --cartao: #ffffff; --texto: #14202b; --suave: #566573; --linha: #dfe7ec;
+  --destaque: #0069b4; --sobre: #ffffff; --bom: #0b6b47; --ruim: #b4232a; --aviso: #fff0cf; --lucro: #def5ea; --prejuizo: #fde6e4;
+  --campo: #f1f5f8; --vidro: rgb(255 255 255 / 0.78);
+  --ceu: linear-gradient(180deg, #cdebfa 0, #eaf6fb 260px, #fdf8ee 720px);
+  --heroi: linear-gradient(120deg, #005a9e 0%, #0076bd 48%, #14a0cf 100%);
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --fundo: #171513; --cartao: #221f1c; --texto: #f1ede7; --suave: #a89f95; --linha: #39342f;
-    --destaque: #f0a04b; --sobre: #221f1c; --bom: #6fcf9b; --ruim: #ff8a80; --aviso: #3a2c18; --lucro: #1c3528; --prejuizo: #43211f; --heroi: #33291f;
-  }
+[data-tema='escuro'] {
+  color-scheme: dark;
+  --fundo: #0d1821; --cartao: #15232e; --texto: #eef5f9; --suave: #9fb2c0; --linha: #263947;
+  --destaque: #6cc4f5; --sobre: #06202f; --bom: #6fdcab; --ruim: #ff9c96; --aviso: #3b2f14; --lucro: #12392c; --prejuizo: #43211f;
+  --campo: #1c2d3a; --vidro: rgb(21 35 46 / 0.8);
+  --ceu: linear-gradient(180deg, #12344a 0, #0d1821 420px);
+  --heroi: linear-gradient(120deg, #003f70 0%, #005a94 50%, #0b7ba5 100%);
 }
 @theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable', 'Segoe UI', Inter, Roboto, sans-serif;
   --color-fundo: var(--fundo); --color-cartao: var(--cartao); --color-texto: var(--texto); --color-suave: var(--suave);
   --color-linha: var(--linha); --color-destaque: var(--destaque); --color-sobre: var(--sobre); --color-bom: var(--bom);
-  --color-ruim: var(--ruim); --color-aviso: var(--aviso);
-  --color-lucro: var(--lucro); --color-prejuizo: var(--prejuizo); --color-heroi: var(--heroi);
+  --color-ruim: var(--ruim); --color-aviso: var(--aviso); --color-lucro: var(--lucro); --color-prejuizo: var(--prejuizo);
+  --color-campo: var(--campo); --color-vidro: var(--vidro);
 }
 @layer base {
-  body { @apply bg-fundo text-texto antialiased; }
+  html { @apply bg-fundo; }
+  body { @apply min-h-dvh text-texto antialiased; background: var(--ceu) no-repeat; }
+  h1, h2 { letter-spacing: -0.02em; }
   button:not(:disabled), [role='button'], select, summary { cursor: pointer; }
   :focus-visible { outline: 2px solid var(--destaque); outline-offset: 2px; }
 }
 @layer components {
   /* 16px evita o zoom automático do iPhone ao tocar no campo */
-  .campo { @apply w-full min-h-11 rounded-xl border border-linha bg-cartao px-3 py-2 text-base; }
-  .botao { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-linha bg-cartao px-4 py-2 font-medium disabled:opacity-50; }
-  .botao-principal { @apply border-destaque bg-destaque text-sobre; }
-  .botao-perigo { @apply border-ruim text-ruim; }
-  .cartao { @apply rounded-2xl bg-cartao p-4 shadow-[0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-none; }
+  .campo { @apply w-full min-h-12 rounded-2xl border border-transparent bg-campo px-4 py-2.5 text-base; }
+  .botao { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-cartao px-5 py-2 font-medium transition active:scale-[0.98] disabled:opacity-45; }
+  :is(.cartao, dialog) .botao { @apply bg-campo; }
+  .botao.botao-principal, :is(.cartao, dialog) .botao.botao-principal { @apply bg-destaque text-sobre; }
+  .botao-perigo { @apply text-ruim; }
+  .cartao { @apply rounded-3xl bg-cartao p-5 shadow-[0_8px_30px_rgb(20_60_90/0.07)] dark:shadow-none; }
+  .vidro { @apply bg-vidro shadow-[0_8px_30px_rgb(20_60_90/0.12)] backdrop-blur-xl; }
 }
-dialog::backdrop { background: rgb(0 0 0 / 0.5); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+dialog::backdrop { background: rgb(8 30 45 / 0.4); backdrop-filter: blur(6px); }

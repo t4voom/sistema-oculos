@@ -12,6 +12,27 @@ type Produto = {
 }
 type Dados = { nome: string; marca: string; formato: string; descricao: string; polarizado: boolean; uv_confirmado: boolean; preco_centavos: number }
 
+function CartaoOculos({ cores }: { cores: Estoque[] }) {
+  const [id, setId] = useState(() => (cores.find((c) => c.quantidade > 0) ?? cores[0]).id)
+  const v = cores.find((c) => c.id === id) ?? cores[0]
+  return (
+    <li className="cartao flex flex-col overflow-hidden p-0">
+      <Link to={`/produtos/${v.produto_id}`} className="relative block" aria-label={`Abrir ${v.produto}`}>
+        <Foto path={v.foto_path} capa />
+        <span className={`absolute top-3 left-3 rounded-full bg-white/90 px-3 py-1 text-xs font-semibold ${v.quantidade > 0 && v.estoque_baixo ? 'text-[#b4232a]' : 'text-[#14202b]'}`}>
+          {v.quantidade === 0 ? 'Sem estoque' : v.quantidade === 1 ? 'Resta 1' : `${v.quantidade} em estoque`}</span>
+      </Link>
+      <div className="flex flex-1 flex-col gap-4 p-5">
+        <Link to={`/produtos/${v.produto_id}`} className="block"><h2 className="text-lg leading-snug font-semibold">{v.produto}</h2><p className="text-suave">{v.cor}</p></Link>
+        {cores.length > 1 && <div role="group" aria-label={`Cores de ${v.produto}`} className="flex flex-wrap gap-2">{cores.map((c) => (
+          <button key={c.id} type="button" aria-label={c.cor} title={c.cor} aria-pressed={c.id === v.id} onClick={() => setId(c.id)}
+            className={`overflow-hidden rounded-2xl ring-offset-2 ring-offset-cartao transition ${c.id === v.id ? 'ring-2 ring-destaque' : 'opacity-60 hover:opacity-100'}`}><Foto path={c.foto_path} /></button>))}</div>}
+        <div className="mt-auto border-t border-linha pt-4"><Precos custo={v.custo_centavos} preco={v.preco_centavos} /></div>
+      </div>
+    </li>
+  )
+}
+
 export function Produtos() {
   const [busca, setBusca] = useState('')
   const [arquivados, setArquivados] = useState(false)
@@ -22,26 +43,23 @@ export function Produtos() {
   })
   return (
     <>
-      <Titulo acao={<Link className="botao botao-principal" to="/produtos/novo">+ Novo</Link>}>{arquivados ? 'Arquivados' : 'Produtos'}</Titulo>
-      <input className="campo mb-4" type="search" placeholder="Buscar óculos" aria-label="Buscar produtos" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <Titulo acao={<Link className="botao botao-principal" to="/produtos/novo">+ Novo óculos</Link>}>{arquivados ? 'Arquivados' : 'Produtos'}</Titulo>
+      <input className="campo mb-6 bg-cartao! md:max-w-md" type="search" placeholder="Buscar óculos" aria-label="Buscar produtos" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <Carregar q={estoque}>{(est) => {
-        const lista = est.filter((v) => v.ativo !== arquivados && combina(busca, v.produto, v.marca, v.cor))
+        const grupos = new Map<string, Estoque[]>()
+        for (const v of est) if (v.ativo !== arquivados && combina(busca, v.produto, v.marca, v.cor)) grupos.set(v.produto_id, [...(grupos.get(v.produto_id) ?? []), v])
         const soltos = arquivados ? [] : (semCor.data ?? []).filter((p) => combina(busca, p.nome, p.marca))
-        return lista.length + soltos.length === 0
+        return grupos.size + soltos.length === 0
           ? <Vazio>{busca || arquivados ? 'Nenhum óculos aqui.' : <>Você ainda não cadastrou nenhum óculos.<br /><Link className="botao botao-principal mt-3" to="/produtos/novo">Cadastrar o primeiro</Link></>}</Vazio>
-          : <ul className="grid gap-3 lg:grid-cols-2">
-            {lista.map((v) => (
-              <li key={v.id}><Link to={`/produtos/${v.produto_id}`} className="cartao block h-full space-y-3">
-                <span className="flex items-center gap-3"><Foto path={v.foto_path} />
-                  <span className="min-w-0 flex-1"><b className="block">{v.produto}</b><span className="text-suave">{v.cor}</span></span>
-                  <Etiqueta tom={v.quantidade === 0 || v.estoque_baixo ? 'text-ruim' : ''}>{v.quantidade === 0 ? 'Acabou' : `${v.quantidade} em estoque`}</Etiqueta></span>
-                <Precos custo={v.custo_centavos} preco={v.preco_centavos} />
-              </Link></li>))}
+          : <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {[...grupos].map(([id, cores]) => <CartaoOculos key={id} cores={cores} />)}
             {soltos.map((p) => <li key={p.id}><Link to={`/produtos/${p.id}`} className="cartao block"><b>{p.nome}</b><span className="block text-suave">Falta cadastrar uma cor</span></Link></li>)}
           </ul>
       }}</Carregar>
-      <p className="mt-4 text-sm text-suave">A diferença ainda não desconta as taxas de venda.</p>
-      <button className="mt-2 min-h-11 text-sm underline" onClick={() => setArquivados(!arquivados)}>{arquivados ? 'Voltar aos ativos' : 'Ver arquivados'}</button>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-2 text-sm text-suave">
+        <p>A diferença ainda não desconta as taxas de venda.</p>
+        <button className="min-h-11 font-medium text-destaque" onClick={() => setArquivados(!arquivados)}>{arquivados ? 'Voltar aos ativos' : 'Ver arquivados'}</button>
+      </div>
     </>
   )
 }
@@ -114,7 +132,7 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
     if (link) await passo('link', () => sql('update links set produto_id = $1, preco_centavos = $3 where id = $2', [id, link.id, custo || null]))
   }, () => ir(`/produtos/${id}`, { replace: true }))
   return (
-    <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
+    <form className="mx-auto max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
       <Titulo voltar="/produtos">Novo óculos</Titulo>
       {link && <p className="text-suave">A partir do link “{link.titulo}”. O valor pago veio de lá.</p>}
       <div className="cartao space-y-4">
@@ -282,22 +300,25 @@ export function ProdutoDetalhe() {
           {p.descricao && <p className="whitespace-pre-line">{p.descricao}</p>}
           <div className="flex items-center justify-between pt-2"><h2 className="text-lg font-bold">Cores e preços</h2>
             <button className="botao" onClick={() => setJanela({ tipo: 'cor' })}>+ Cor</button></div>
-          <ul className="space-y-3">{cores.map((v) => (
-            <li key={v.id} className="cartao">
-              <div className="mb-3 flex items-center gap-3"><Foto path={v.foto_path} grande />
-                <div className="space-y-1"><b className="text-lg">{v.cor}</b> {arquivadas.has(v.id) && <Etiqueta>Arquivada</Etiqueta>}
-                  <p>{v.quantidade === 0 ? 'Acabou' : `${v.quantidade} em estoque`} {v.estoque_baixo && v.ativo && <Etiqueta tom="text-ruim">Hora de recomprar</Etiqueta>}</p></div></div>
+          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{cores.map((v) => (
+            <li key={v.id} className="cartao overflow-hidden p-0">
+              <Foto path={v.foto_path} capa />
+              <div className="p-5">
+              <div className="mb-4">
+                <div><b className="text-lg">{v.cor}</b> {arquivadas.has(v.id) && <Etiqueta>Arquivada</Etiqueta>}
+                  <p>{v.quantidade === 0 ? 'Sem estoque' : `${v.quantidade} em estoque`} {v.estoque_baixo && v.ativo && <Etiqueta tom="text-ruim">Hora de recomprar</Etiqueta>}</p></div></div>
               <Precos custo={v.custo_centavos} preco={p.preco_centavos} />
-              <div className="mt-3 flex gap-2">
-                <button className="botao flex-1" onClick={() => setJanela({ tipo: 'chegou', v })}>Chegou mais</button>
+              <div className="mt-5 flex gap-2">
+                <button className="botao botao-principal flex-1" onClick={() => setJanela({ tipo: 'chegou', v })}>Chegou mais</button>
                 <button className="botao" aria-label={`Mais opções de ${v.cor}`} onClick={() => setJanela({ tipo: 'menu-cor', v })}>⋯</button>
+              </div>
               </div>
             </li>))}</ul>
           <div className="flex items-center justify-between pt-2"><h2 className="text-lg font-bold">Link de compra</h2>
             <button className="botao" onClick={() => setJanela({ tipo: 'link' })}>Novo link</button></div>
           <Erro erro={links.error} />
           {links.data?.length === 0 && <Vazio>Sem link ainda. Adicione um para o “Paguei” vir dele.</Vazio>}
-          <ul className="space-y-2">{links.data?.map((l) => (
+          <ul className="grid gap-3 md:grid-cols-2">{links.data?.map((l) => (
             <li key={l.id}><a className="cartao flex justify-between gap-3" href={l.url} target="_blank" rel="noopener noreferrer">
               <span className="min-w-0 break-words underline">{l.titulo}</span><span>{l.preco_centavos != null && reais(l.preco_centavos)}</span></a></li>))}</ul>
 

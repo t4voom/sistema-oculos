@@ -24,10 +24,10 @@ export function Titulo({ children, acao, voltar }: { children: ReactNode; acao?:
     else ir(voltar!)
   }
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-1">
         {voltar && <button type="button" aria-label="Voltar" className="-ml-3 grid size-11 shrink-0 place-items-center rounded-full" onClick={volta}><Icone nome="voltar" /></button>}
-        <h1 className="min-w-0 text-2xl font-bold break-words">{children}</h1>
+        <h1 className="min-w-0 text-3xl font-bold break-words md:text-4xl">{children}</h1>
       </div>
       {acao}
     </div>
@@ -38,10 +38,10 @@ export function Titulo({ children, acao, voltar }: { children: ReactNode; acao?:
 export function Precos({ custo, preco }: { custo: number | null; preco: number }) {
   const dif = custo == null ? null : preco - custo
   return (
-    <dl className="grid grid-cols-3 gap-2 text-sm tabular-nums [&>div]:rounded-xl [&>div]:bg-fundo [&>div]:px-2.5 [&>div]:py-2 [&_dd]:text-base [&_dd]:font-bold [&_dd]:whitespace-nowrap">
-      <div><dt className="text-suave">Paguei</dt><dd>{reais(custo)}</dd></div>
-      <div><dt className="text-suave">Vendo por</dt><dd>{reais(preco)}</dd></div>
-      <div className={dif == null ? '' : dif >= 0 ? 'bg-lucro! text-bom' : 'bg-prejuizo! text-ruim'}><dt>Diferença</dt><dd>{reais(dif)}</dd></div>
+    <dl className="grid grid-cols-3 tabular-nums [&_dd]:font-semibold [&_dd]:whitespace-nowrap [&_dt]:text-xs [&_dt]:text-suave">
+      <div><dt>Paguei</dt><dd>{reais(custo)}</dd></div>
+      <div className="border-x border-linha px-3"><dt>Vendo por</dt><dd>{reais(preco)}</dd></div>
+      <div className="pl-3"><dt>Diferença</dt><dd className={dif == null ? '' : dif >= 0 ? 'text-bom' : 'text-ruim'}>{reais(dif)}</dd></div>
     </dl>
   )
 }
@@ -70,7 +70,7 @@ export function EscolherFoto({ arquivo, atual, mudar }: { arquivo: File | null; 
   }, [arquivo])
   return (
     <label className="flex cursor-pointer items-center gap-3 rounded-xl focus-within:outline-2 focus-within:outline-destaque">
-      {previa ? <img src={previa} alt="" className="size-20 rounded-xl object-cover" /> : <Foto path={atual ?? null} grande />}
+      {previa ? <img src={previa} alt="" className="size-20 rounded-2xl object-cover" /> : <Foto path={atual ?? null} grande />}
       <span className="botao">{previa || atual ? 'Trocar foto' : 'Adicionar foto'}</span>
       <input type="file" accept="image/*" aria-label="Foto" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) mudar(f) }} />
     </label>
@@ -120,10 +120,10 @@ export function Marcar({ valor, mudar, children }: { valor: boolean; mudar: (v: 
 export function Opcoes({ opcoes, valor, mudar, rotulo }:
   { opcoes: Record<string, string>; valor: string; mudar: (v: string) => void; rotulo: string }) {
   return (
-    <div role="group" aria-label={rotulo} className="flex flex-wrap gap-2">
+    <div role="group" aria-label={rotulo} className="flex rounded-full bg-campo p-1">
       {Object.entries(opcoes).map(([k, t]) => (
         <button key={k} type="button" aria-pressed={valor === k} onClick={() => mudar(k)}
-          className={`botao flex-1 ${valor === k ? 'botao-principal' : ''}`}>{t}</button>
+          className={`min-h-10 flex-1 rounded-full px-2 text-sm font-medium whitespace-nowrap transition ${valor === k ? 'bg-destaque text-sobre shadow-sm' : 'text-suave'}`}>{t}</button>
       ))}
     </div>
   )
@@ -135,7 +135,7 @@ export function Erro({ erro }: { erro: unknown }) {
 }
 export const Vazio = ({ children }: { children: ReactNode }) => <p className="cartao text-center text-suave">{children}</p>
 export const Etiqueta = ({ children, tom = '' }: { children: ReactNode; tom?: string }) => (
-  <span className={`inline-block rounded-full border border-current px-2 py-0.5 text-xs font-medium ${tom || 'text-suave'}`}>{children}</span>
+  <span className={`inline-block rounded-full bg-current/10 px-2.5 py-1 text-xs font-semibold whitespace-nowrap ${tom || 'text-suave'}`}>{children}</span>
 )
 
 /** Mostra carregando/erro e só então o conteúdo. */
@@ -180,7 +180,7 @@ export function Janela({ titulo, fechar, children }: { titulo: string; fechar: (
   }, [])
   return (
     <dialog ref={ref} aria-label={titulo} onCancel={(e) => { e.preventDefault(); fechar() }}
-      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-fundo p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-texto md:my-auto md:rounded-3xl">
+      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[2rem] bg-cartao p-6 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-texto md:my-auto md:rounded-[2rem]">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h2 className="text-xl font-bold">{titulo}</h2>
         <button type="button" className="botao" onClick={fechar}>Fechar</button>
@@ -202,15 +202,16 @@ export function Confirmar({ titulo, texto, botao, fazer, fechar }:
   )
 }
 
-export function Foto({ path, grande }: { path: string | null; grande?: boolean }) {
+const MEDIDAS = { p: 'size-14 rounded-2xl', g: 'size-20 rounded-2xl', capa: 'aspect-[4/3] w-full' }
+export function Foto({ path, grande, capa }: { path: string | null; grande?: boolean; capa?: boolean }) {
   const q = useQuery({
     queryKey: ['foto', path], enabled: Boolean(path), staleTime: Infinity,
     queryFn: async () => (await sql<{ dados: string }>('select dados from fotos where path = $1', [path]))[0]?.dados ?? null,
   })
-  const tam = grande ? 'size-20' : 'size-14'
+  const medida = MEDIDAS[capa ? 'capa' : grande ? 'g' : 'p']
   return q.data
-    ? <img src={q.data} alt="" loading="lazy" className={`${tam} shrink-0 rounded-xl object-cover`} />
-    : <span className={`${tam} grid shrink-0 place-items-center rounded-xl bg-aviso text-destaque`}><Icone nome="produtos" tam="size-9" /></span>
+    ? <img src={q.data} alt="" className={`${medida} shrink-0 object-cover`} />
+    : <span className={`${medida} grid shrink-0 place-items-center bg-linear-to-b from-[#bfe5f7] to-[#fdf0d2] text-[#0069b4]`}><Icone nome="produtos" tam={capa ? 'size-24' : 'size-8'} /></span>
 }
 
 export const useEstoque = () => useQuery({ queryKey: ['estoque'], queryFn: buscarEstoque })
@@ -229,7 +230,7 @@ export function Escolher({ titulo, fechar, escolher, soComEstoque, extra }:
         return lista.length === 0
           ? <Vazio>{soComEstoque ? 'Nenhum produto com estoque encontrado.' : 'Nenhum produto encontrado.'}</Vazio>
           : <ul className="space-y-2">{lista.map((v) => (
-            <li key={v.id}><button type="button" onClick={() => escolher(v)} className="cartao flex w-full items-center gap-3 p-2 text-left">
+            <li key={v.id}><button type="button" onClick={() => escolher(v)} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left hover:bg-campo">
               <Foto path={v.foto_path} />
               <span className="min-w-0 flex-1"><b className="block">{v.produto}</b><span className="text-sm text-suave">{v.cor} · {v.quantidade} em estoque</span></span>
               <span className="text-right tabular-nums"><b>{reais(v.preco_centavos)}</b><span className="block text-sm text-suave">paguei {reais(v.custo_centavos)}</span></span>

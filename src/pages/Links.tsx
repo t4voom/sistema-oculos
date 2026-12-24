@@ -58,22 +58,22 @@ export function Links() {
   return (
     <>
       <Titulo acao={<button className="botao botao-principal" onClick={() => setAberto('novo')}>+ Novo</button>}>Links de compra</Titulo>
-      <p className="-mt-2 mb-4 text-suave">Guarde onde você compra cada óculos, e quanto pagou. É daqui que sai o “Paguei”.</p>
-      <div className="mb-4 flex gap-2">
-        <input className="campo" type="search" placeholder="Buscar" aria-label="Buscar links" value={busca} onChange={(e) => setBusca(e.target.value)} />
+      <p className="-mt-4 mb-5 text-suave">Guarde onde você compra cada óculos, e quanto pagou. É daqui que sai o “Paguei”.</p>
+      <div className="mb-6 flex gap-2 md:max-w-xl">
+        <input className="campo bg-cartao!" type="search" placeholder="Buscar" aria-label="Buscar links" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button className="botao shrink-0" aria-pressed={arquivados} onClick={() => setArquivados(!arquivados)}>{arquivados ? 'Ver ativos' : 'Arquivados'}</button>
       </div>
       <Erro erro={arquivar.error} />
       <Carregar q={q}>{(tudo) => {
         const lista = tudo.filter((l) => Boolean(l.arquivado_em) === arquivados && combina(busca, l.titulo, l.fornecedor, l.produto))
         return lista.length === 0 ? <Vazio>{busca || arquivados ? 'Nenhum link aqui.' : 'Cole aqui o link do primeiro óculos que você comprou.'}</Vazio>
-          : <ul className="space-y-3">{lista.map((l) => (
+          : <ul className="grid items-start gap-4 md:grid-cols-2">{lista.map((l) => (
             <li key={l.id} className="cartao">
               <div className="flex justify-between gap-3"><b className="min-w-0 break-words">{l.titulo}</b>{!l.produto_id && <span className="tabular-nums">{reais(l.preco_centavos)}</span>}</div>
               <p className="text-sm text-suave">{[l.fornecedor, l.produto ? `Óculos: ${l.produto}` : null].filter(Boolean).join(' · ')}</p>
-              {l.produto_id && <div className="mt-3"><Precos custo={l.preco_centavos} preco={l.venda ?? 0} /></div>}
+              {l.produto_id && <div className="mt-4 border-t border-linha pt-4"><Precos custo={l.preco_centavos} preco={l.venda ?? 0} /></div>}
               {l.observacao && <p className="mt-1 text-sm">{l.observacao}</p>}
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-4 flex flex-wrap gap-2">
                 <a className="botao" href={l.url} target="_blank" rel="noopener noreferrer">Abrir</a>
                 {!l.produto_id && !l.arquivado_em && <button className="botao" onClick={() => ir(`/produtos/novo?link=${l.id}`)}>Virar óculos</button>}
                 {l.produto_id && <button className="botao" onClick={() => ir(`/produtos/${l.produto_id}`)}>Ver óculos</button>}

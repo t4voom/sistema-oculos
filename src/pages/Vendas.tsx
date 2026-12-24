@@ -28,14 +28,14 @@ export function Vendas() {
   return (
     <>
       <Titulo acao={<Link className="botao botao-principal" to="/vendas/nova">+ Nova</Link>}>Vendas</Titulo>
-      <div className="mb-4 space-y-2">
+      <div className="mb-6 grid gap-3 md:grid-cols-2">
         <Opcoes rotulo="Mostrar" opcoes={{ todas: 'Todas', aberto: 'Fiado em aberto' }} valor={aberto ? 'aberto' : 'todas'}
           mudar={(v) => setParams(v === 'aberto' ? { aberto: '1' } : {}, { replace: true })} />
-        <input className="campo" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" value={cliente} onChange={(e) => setCliente(e.target.value)} />
+        <input className="campo bg-cartao!" type="search" placeholder="Buscar cliente" aria-label="Buscar cliente" value={cliente} onChange={(e) => setCliente(e.target.value)} />
       </div>
       <Carregar q={q}>{(lista) => lista.length === 0 ? <Vazio>{aberto ? 'Ninguém está devendo.' : 'Nenhuma venda aqui.'}</Vazio> : <>
-        <ul className="space-y-3">{lista.map((v) => (
-          <li key={v.id}><Link to={`/vendas/${v.id}`} className={`cartao block ${v.cancelada_em ? 'opacity-60' : ''}`}>
+        <ul className="grid gap-4 md:grid-cols-2">{lista.map((v) => (
+          <li key={v.id}><Link to={`/vendas/${v.id}`} className={`cartao block h-full ${v.cancelada_em ? 'opacity-60' : ''}`}>
             <span className="flex justify-between gap-3"><b>{v.cliente ?? 'Venda'}</b><b className="tabular-nums">{reais(v.total_centavos)}</b></span>
             <span className="block text-sm text-suave">{data(v.data)} · {v.descricao}</span>
             <span className="mt-1 flex items-center justify-between gap-3"><Situacao v={v} />{!v.cancelada_em && <span className={`text-sm font-medium tabular-nums ${v.lucro_centavos >= 0 ? 'text-bom' : 'text-ruim'}`}>{v.lucro_centavos >= 0 ? 'Lucro' : 'Prejuízo'} {reais(Math.abs(v.lucro_centavos))}</span>}</span>
@@ -96,7 +96,7 @@ export function NovaVenda() {
   }), () => { limpar(); ir(`/vendas/${r.id}`, { replace: true }) })
   const linha = 'flex justify-between gap-3'
   return (
-    <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); if (passo < 3) irPara(passo + 1); else a.mutate() }}>
+    <form className="mx-auto max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); if (passo < 3) irPara(passo + 1); else a.mutate() }}>
       <Titulo voltar={passo > 1 ? () => irPara(passo - 1) : '/vendas'}
         acao={r.itens.length > 0 && <button type="button" className="min-h-11 text-sm underline" onClick={() => limpar()}>Começar de novo</button>}>Nova venda</Titulo>
       <div><div aria-hidden className="flex gap-1.5">{PASSOS.map((p, i) => <span key={p} className={`h-1.5 flex-1 rounded-full ${i < passo ? 'bg-destaque' : 'bg-linha'}`} />)}</div>
@@ -250,7 +250,7 @@ export function VendaDetalhe() {
       if (!v) return <Vazio>Venda não encontrada.</Vazio>
       const nome = (itemId: string) => { const i = itens.find((x) => x.id === itemId); return i ? `${i.nome} ${i.cor}` : '' }
       return (
-        <div className="max-w-xl space-y-4">
+        <div className="mx-auto max-w-xl space-y-4">
           <Titulo voltar="/vendas" acao={<Situacao v={v} />}>{v.cliente ?? 'Venda'}</Titulo>
           <p className="text-suave">{data(v.data)} · {CANAIS[v.canal]}{v.canal === 'direto' && ` · ${FORMAS[v.forma]}`}{v.observacao && ` · ${v.observacao}`}</p>
           <ul className="cartao divide-y divide-linha py-1">{itens.map((i) => {
