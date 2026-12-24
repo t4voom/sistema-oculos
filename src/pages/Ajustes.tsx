@@ -1,36 +1,64 @@
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { gerarBackup, restaurarBackup, sql } from '../banco'
-import { baixar, hoje } from '../lib'
-import { Campo, Carregar, Confirmar, Erro, Titulo, useAcao } from '../ui'
+import { gerarBackup, restaurarBackup } from '../banco'
+import { TAXAS_PADRAO, baixar, data, hoje, reais, salvarConfig, type Config, type Faixa } from '../lib'
+import { Campo, Carregar, Confirmar, Dinheiro, Erro, Icone, Titulo, useAcao, useConfig } from '../ui'
 
 export function Mais() {
+  const itens = [['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'],
+    ['/links', 'links', 'Links de recompra', 'Onde comprar cada óculos'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
   return (
     <>
       <Titulo>Mais</Titulo>
-      <div className="grid gap-3">
-        <Link className="cartao" to="/links">🔗 Links de recompra</Link>
-        <Link className="cartao" to="/relatorios">📊 Relatórios e CSV</Link>
-        <Link className="cartao" to="/ajustes">⚙️ Ajustes e backup</Link>
-      </div>
+      <div className="grid gap-3">{itens.map(([rota, icone, nome, dica]) => (
+        <Link key={rota} className="cartao flex items-center gap-4" to={rota}><span className="text-destaque"><Icone nome={icone} /></span>
+          <span><b className="block">{nome}</b><span className="text-sm text-suave">{dica}</span></span></Link>))}</div>
     </>
   )
 }
 
-function Taxa({ bp }: { bp: number }) {
+export function Ajuda() {
+  const passos: [string, string, string, string][] = [
+    ['Cadastre o óculos', 'Informe o nome, quanto pagou, por quanto vende e quantos já tem.', '/produtos/novo', 'Cadastrar óculos'],
+    ['Comprou mais? Registre a compra', 'Coloque os óculos, o frete e os impostos. Quando chegar, toque em “Receber mercadoria”: só aí o estoque aumenta.', '/compras/nova', 'Registrar compra'],
+    ['Vendeu? Registre a venda', 'Escolha o óculos, onde vendeu e confira o lucro antes de concluir. O estoque baixa sozinho.', '/vendas/nova', 'Registrar venda'],
+    ['Salve um backup toda semana', 'Os dados ficam só neste aparelho. Guarde o arquivo no e-mail ou na nuvem.', '/ajustes', 'Ir para o backup'],
+  ]
+  const palavras = [
+    ['Paguei', 'O custo de cada peça, já com a parte do frete e dos impostos. Se você comprou por preços diferentes, é a média.'],
+    ['Diferença', 'Preço de venda menos o que você pagou. Ainda não desconta as taxas.'],
+    ['Lucro', 'O que sobra da venda depois do custo e das taxas do cartão ou da plataforma. Embalagem, anúncios e impostos sobre a venda não entram.'],
+    ['Fiado', 'Venda que o cliente paga depois. Conta como vendida no dia da venda, e o que falta aparece em “A receber”.'],
+    ['Arquivar', 'Esconde um óculos que você não vende mais, sem apagar o histórico.'],
+  ]
+  return (
+    <div className="max-w-xl space-y-6">
+      <Titulo voltar="/mais">Como usar</Titulo>
+      <ol className="space-y-3">{passos.map(([t, d, rota, botao], i) => (
+        <li key={t} className="cartao flex gap-3"><span className="grid size-8 shrink-0 place-items-center rounded-full bg-aviso font-bold text-destaque">{i + 1}</span>
+          <div><b>{t}</b><p className="mt-1 text-suave">{d}</p><Link className="botao mt-3" to={rota}>{botao}</Link></div></li>))}</ol>
+      <section><h2 className="mb-2 text-lg font-bold">O que significa</h2>
+        <dl className="cartao space-y-3">{palavras.map(([p, d]) => <div key={p}><dt className="font-bold">{p}</dt><dd className="text-suave">{d}</dd></div>)}</dl></section>
+    </div>
+  )
+}
+
+const paraTexto = (bp: number) => (bp / 100).toFixed(2).replace('.', ',')
+function paraBp(texto: string) {
+  const n = Number(texto.trim().replace(',', '.'))
+  if (!texto.trim() || !Number.isFinite(n) || n < 0 || n > 100) throw new Error('Digite uma porcentagem entre 0 e 100. Exemplo: 3,99')
+  return Math.round(n * 100)
+}
+
+function TaxaCartao({ bp }: { bp: number }) {
   const [texto, setTexto] = useState('')
-  useEffect(() => setTexto((bp / 100).toFixed(2).replace('.', ',')), [bp])
-  const a = useAcao(async () => {
-    const n = Number(texto.trim().replace(',', '.'))
-    if (!texto.trim() || !Number.isFinite(n) || n < 0 || n > 100) throw new Error('Digite uma taxa entre 0 e 100. Exemplo: 3,99')
-    await sql('insert into configuracoes (taxa_cartao_bp) values ($1) on conflict (user_id) do update set taxa_cartao_bp = excluded.taxa_cartao_bp', [Math.round(n * 100)])
-  })
+  useEffect(() => setTexto(paraTexto(bp)), [bp])
+  const a = useAcao(async () => salvarConfig('taxa_cartao_bp', paraBp(texto)))
   return (
     <form className="cartao space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
-      <Campo rotulo="Taxa do cartão (%)" dica="Descontada do lucro nos próximos recebimentos em cartão. Vendas antigas não mudam.">
-        <input className="campo" inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} />
-      </Campo>
+      <h2 className="font-bold">Cartão (venda direta)</h2>
+      <Campo rotulo="Taxa da maquininha (%)" dica="Vale para os próximos pagamentos. Vendas antigas não mudam.">
+        <input className="campo" inputMode="decimal" value={texto} onChange={(e) => setTexto(e.target.value)} /></Campo>
       <Erro erro={a.error} />
       <button className="botao botao-principal" disabled={a.isPending}>Salvar taxa</button>
       {a.isSuccess && <span role="status" className="ml-3 text-bom">Salvo.</span>}
@@ -38,29 +66,73 @@ function Taxa({ bp }: { bp: number }) {
   )
 }
 
-function Backup() {
+function TaxasCanal({ nome, canal, config }: { nome: string; canal: string; config: Config }) {
+  const linhas = (fs: Faixa[]) => fs.map((f) => ({ ate: f.ate, pct: paraTexto(f.bp), fixo: f.fixo }))
+  const salvas = JSON.stringify(config.taxas_canais[canal])
+  const [fs, setFs] = useState(() => linhas(config.taxas_canais[canal]))
+  useEffect(() => setFs(linhas(JSON.parse(salvas))), [salvas])
+  const a = useAcao(async () => {
+    const novas: Faixa[] = fs.map((f) => ({ ate: f.ate, bp: paraBp(f.pct), fixo: f.fixo }))
+    await salvarConfig('taxas_canais', { ...config.taxas_canais, [canal]: novas })
+  })
+  const mudar = (i: number, m: object) => setFs(fs.map((f, j) => (j === i ? { ...f, ...m } : f)))
+  return (
+    <form className="cartao space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
+      <h2 className="font-bold">{nome}</h2>
+      {fs.map((f, i) => (
+        <fieldset key={i}>
+          <legend className="mb-1 text-sm text-suave">{fs.length === 1 ? 'Todas as vendas' : f.ate === null ? `A partir de ${reais((fs[i - 1].ate ?? 0) + 1)}` : i === 0 ? `Até ${reais(f.ate)}` : `De ${reais(fs[i - 1].ate! + 1)} a ${reais(f.ate)}`}</legend>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo rotulo="Comissão (%)"><input className="campo" inputMode="decimal" value={f.pct} onChange={(e) => mudar(i, { pct: e.target.value })} /></Campo>
+            <Campo rotulo="Fixo por peça"><Dinheiro valor={f.fixo} mudar={(fixo) => mudar(i, { fixo })} /></Campo>
+          </div>
+        </fieldset>))}
+      <Erro erro={a.error} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="botao botao-principal" disabled={a.isPending}>Salvar</button>
+        <button type="button" className="botao" onClick={() => setFs(linhas(TAXAS_PADRAO[canal]))}>Voltar ao padrão</button>
+        {a.isSuccess && <span role="status" className="text-bom">Salvo.</span>}
+      </div>
+    </form>
+  )
+}
+
+function Backup({ ultimo }: { ultimo: string | null }) {
   const [arquivo, setArquivo] = useState<File>()
-  const salvar = useAcao(async () => baixar(`oculos-backup-${hoje()}.json`, await gerarBackup(), 'application/json'))
+  const salvar = useAcao(async () => {
+    baixar(`oculos-backup-${hoje()}.json`, await gerarBackup(), 'application/json')
+    await salvarConfig('ultimo_backup_em', new Date().toISOString())
+  })
   return (
     <section className="cartao space-y-4">
       <h2 className="font-bold">Backup</h2>
-      <p>Tudo fica salvo só neste aparelho. Se você limpar os dados do navegador ou trocar de celular, só o backup traz de volta. Salve um toda semana e guarde fora do aparelho.</p>
+      <p>Tudo fica salvo só neste aparelho. Se você limpar os dados do navegador ou trocar de celular, só o backup traz de volta. Guarde o arquivo no e-mail ou na nuvem.</p>
+      <p className="text-suave">{ultimo ? `Último backup: ${data(ultimo)}` : 'Você ainda não salvou nenhum backup.'}</p>
       <Erro erro={salvar.error} />
       <button className="botao botao-principal w-full" disabled={salvar.isPending} onClick={() => salvar.mutate()}>Salvar backup</button>
-      <Campo rotulo="Restaurar de um arquivo">
-        <input type="file" accept=".json,application/json" className="campo text-sm" onChange={(e) => { setArquivo(e.target.files?.[0]); e.target.value = '' }} />
-      </Campo>
+      <label className="botao w-full focus-within:outline-2 focus-within:outline-destaque">Restaurar de um arquivo
+        <input type="file" accept=".json,application/json" className="sr-only" onChange={(e) => { setArquivo(e.target.files?.[0]); e.target.value = '' }} /></label>
       {arquivo && <Confirmar titulo="Restaurar backup" botao="Apagar e restaurar" fechar={() => setArquivo(undefined)}
         texto={`Tudo o que está neste aparelho será substituído por “${arquivo.name}”. Não dá para desfazer.`}
-        fazer={async () => restaurarBackup(await arquivo.text())} />}
+        fazer={async () => { await restaurarBackup(await arquivo.text()); await salvarConfig('ultimo_backup_em', new Date().toISOString()) }} />}
     </section>
   )
 }
 
 export function Ajustes() {
-  const q = useQuery({
-    queryKey: ['config'],
-    queryFn: async () => (await sql<{ taxa_cartao_bp: number }>('select taxa_cartao_bp from configuracoes'))[0]?.taxa_cartao_bp ?? 0,
-  })
-  return <div className="space-y-4"><Titulo>Ajustes</Titulo><Backup /><Carregar q={q}>{(bp) => <Taxa bp={bp} />}</Carregar></div>
+  const q = useConfig()
+  return (
+    <div className="max-w-xl space-y-4">
+      <Titulo voltar="/mais">Ajustes</Titulo>
+      <Carregar q={q}>{(c) => <>
+        <Backup ultimo={c.ultimo_backup_em} />
+        <h2 className="pt-2 text-lg font-bold">Taxas</h2>
+        <p className="text-suave">Usadas para calcular o seu lucro. As plataformas mudam as taxas: confira os valores no aplicativo delas.</p>
+        <TaxasCanal nome="Shopee" canal="shopee" config={c} />
+        <TaxasCanal nome="Mercado Livre" canal="mercado_livre" config={c} />
+        <p className="text-sm text-suave">No Mercado Livre, o envio varia por peso e preço. Ajuste a taxa em cada venda para incluí-lo.</p>
+        <TaxaCartao bp={c.taxa_cartao_bp} />
+      </>}</Carregar>
+    </div>
+  )
 }

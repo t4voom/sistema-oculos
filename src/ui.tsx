@@ -1,14 +1,79 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { sql } from './banco'
-import { buscarEstoque, cache, reais, type Estoque } from './lib'
+import { buscarConfig, buscarEstoque, cache, reais, type Estoque } from './lib'
 
-export function Titulo({ children, acao }: { children: ReactNode; acao?: ReactNode }) {
+const TRACOS: Record<string, string> = {
+  inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', vendas: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  produtos: 'M3 9h7v2a3.5 3.5 0 0 1-7 0zM14 9h7v2a3.5 3.5 0 0 1-7 0zM10 10q2-1.500 4 0',
+  compras: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', mais: 'M4 7h16M4 12h16M4 17h16',
+  links: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1',
+  relatorios: 'M5 20v-8M12 20V5M19 20v-11M3 20h18', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
+  ajuda: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800v.1', voltar: 'M15 5l-7 7 7 7',
+}
+export const Icone = ({ nome, tam = 'size-6' }: { nome: string; tam?: string }) => (
+  <svg aria-hidden viewBox="0 0 24 24" className={`${tam} shrink-0 fill-none stroke-current`} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d={TRACOS[nome]} /></svg>
+)
+
+export function Titulo({ children, acao, voltar }: { children: ReactNode; acao?: ReactNode; voltar?: string | (() => void) }) {
+  const ir = useNavigate()
+  const volta = () => {
+    if (typeof voltar === 'function') voltar()
+    else if (window.history.state?.idx > 0) ir(-1)
+    else ir(voltar!)
+  }
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-2xl font-bold">{children}</h1>
+      <div className="flex min-w-0 items-center gap-1">
+        {voltar && <button type="button" aria-label="Voltar" className="-ml-3 grid size-11 shrink-0 place-items-center rounded-full" onClick={volta}><Icone nome="voltar" /></button>}
+        <h1 className="min-w-0 text-2xl font-bold break-words">{children}</h1>
+      </div>
       {acao}
     </div>
+  )
+}
+
+/** Os três números que importam em cada óculos. */
+export function Precos({ custo, preco }: { custo: number | null; preco: number }) {
+  const dif = custo == null ? null : preco - custo
+  return (
+    <dl className="grid grid-cols-3 gap-2 text-sm tabular-nums [&>div]:rounded-xl [&>div]:bg-fundo [&>div]:px-2.5 [&>div]:py-2 [&_dd]:text-base [&_dd]:font-bold [&_dd]:whitespace-nowrap">
+      <div><dt className="text-suave">Paguei</dt><dd>{reais(custo)}</dd></div>
+      <div><dt className="text-suave">Vendo por</dt><dd>{reais(preco)}</dd></div>
+      <div className={dif == null ? '' : dif >= 0 ? 'bg-lucro! text-bom' : 'bg-prejuizo! text-ruim'}><dt>Diferença</dt><dd>{reais(dif)}</dd></div>
+    </dl>
+  )
+}
+
+/** Guarda o que está sendo preenchido, para não perder ao trocar de tela ou fechar o aplicativo. */
+export function useRascunho<T extends object>(chave: string, vazio: () => T) {
+  const [v, setV] = useState<T>(() => {
+    try { return { ...vazio(), ...JSON.parse(localStorage.getItem(chave) ?? '{}') } } catch { return vazio() }
+  })
+  const mudar = (m: Partial<T>) => setV((antes) => {
+    const novo = { ...antes, ...m }
+    try { localStorage.setItem(chave, JSON.stringify(novo)) } catch { /* sem espaço: segue sem rascunho */ }
+    return novo
+  })
+  const limpar = () => { localStorage.removeItem(chave); setV(vazio()) }
+  return [v, mudar, limpar] as const
+}
+
+export function EscolherFoto({ arquivo, atual, mudar }: { arquivo: File | null; atual?: string | null; mudar: (f: File) => void }) {
+  const [previa, setPrevia] = useState<string>()
+  useEffect(() => {
+    if (!arquivo) return setPrevia(undefined)
+    const u = URL.createObjectURL(arquivo)
+    setPrevia(u)
+    return () => URL.revokeObjectURL(u)
+  }, [arquivo])
+  return (
+    <label className="flex cursor-pointer items-center gap-3 rounded-xl focus-within:outline-2 focus-within:outline-destaque">
+      {previa ? <img src={previa} alt="" className="size-20 rounded-xl object-cover" /> : <Foto path={atual ?? null} grande />}
+      <span className="botao">{previa || atual ? 'Trocar foto' : 'Adicionar foto'}</span>
+      <input type="file" accept="image/*" aria-label="Foto" className="sr-only" onChange={(e) => { const f = e.target.files?.[0]; if (f) mudar(f) }} />
+    </label>
   )
 }
 
@@ -87,14 +152,37 @@ export function useAcao<A = void>(f: (a: A) => Promise<unknown>, depois?: () => 
   return useMutation({ mutationFn: f, onSuccess: () => { depois?.(); return void cache.invalidateQueries() } })
 }
 
+// O botão voltar do celular fecha a janela aberta em vez de sair da tela. Para isso,
+// enquanto houver janela aberta existe um registro extra no histórico do navegador.
+const abertas: (() => void)[] = []
+function acertarHistorico() {
+  setTimeout(() => {
+    const extra = Boolean(window.history.state?.janela)
+    if (abertas.length > 0 && !extra) window.history.pushState({ ...window.history.state, janela: true }, '')
+    else if (abertas.length === 0 && extra) window.history.back()
+  })
+}
+window.addEventListener('popstate', () => {
+  if (abertas.length > 0 && !window.history.state?.janela) { abertas[abertas.length - 1](); acertarHistorico() }
+})
+
 export function Janela({ titulo, fechar, children }: { titulo: string; fechar: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
+  const atual = useRef(fechar)
+  atual.current = fechar
+  useEffect(() => {
+    const d = ref.current!
+    const f = () => atual.current()
+    d.showModal()
+    abertas.push(f)
+    acertarHistorico()
+    return () => { d.close(); abertas.splice(abertas.indexOf(f), 1); acertarHistorico() }
+  }, [])
   return (
     <dialog ref={ref} aria-label={titulo} onCancel={(e) => { e.preventDefault(); fechar() }}
-      className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-linha bg-fundo p-4 text-texto">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold">{titulo}</h2>
+      className="mx-auto mt-auto mb-0 max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-fundo p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] text-texto md:my-auto md:rounded-3xl">
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 className="text-xl font-bold">{titulo}</h2>
         <button type="button" className="botao" onClick={fechar}>Fechar</button>
       </div>
       <div className="space-y-4">{children}</div>
@@ -119,20 +207,22 @@ export function Foto({ path, grande }: { path: string | null; grande?: boolean }
     queryKey: ['foto', path], enabled: Boolean(path), staleTime: Infinity,
     queryFn: async () => (await sql<{ dados: string }>('select dados from fotos where path = $1', [path]))[0]?.dados ?? null,
   })
-  const tam = grande ? 'size-24' : 'size-14'
+  const tam = grande ? 'size-20' : 'size-14'
   return q.data
-    ? <img src={q.data} alt="" loading="lazy" className={`${tam} shrink-0 rounded-lg object-cover`} />
-    : <span aria-hidden className={`${tam} grid shrink-0 place-items-center rounded-lg bg-linha text-xl`}>🕶️</span>
+    ? <img src={q.data} alt="" loading="lazy" className={`${tam} shrink-0 rounded-xl object-cover`} />
+    : <span className={`${tam} grid shrink-0 place-items-center rounded-xl bg-aviso text-destaque`}><Icone nome="produtos" tam="size-9" /></span>
 }
 
 export const useEstoque = () => useQuery({ queryKey: ['estoque'], queryFn: buscarEstoque })
+export const useConfig = () => useQuery({ queryKey: ['config'], queryFn: buscarConfig })
 
-export function Escolher({ titulo, fechar, escolher, soComEstoque }:
-  { titulo: string; fechar: () => void; escolher: (v: Estoque) => void; soComEstoque?: boolean }) {
+export function Escolher({ titulo, fechar, escolher, soComEstoque, extra }:
+  { titulo: string; fechar: () => void; escolher: (v: Estoque) => void; soComEstoque?: boolean; extra?: ReactNode }) {
   const q = useEstoque()
   const [busca, setBusca] = useState('')
   return (
     <Janela titulo={titulo} fechar={fechar}>
+      {extra}
       <input className="campo" type="search" placeholder="Buscar por nome, marca ou cor" aria-label="Buscar produto" value={busca} onChange={(e) => setBusca(e.target.value)} />
       <Carregar q={q}>{(tudo) => {
         const lista = tudo.filter((v) => v.ativo && (!soComEstoque || v.quantidade > 0) && combina(busca, v.produto, v.marca, v.cor))
@@ -142,7 +232,7 @@ export function Escolher({ titulo, fechar, escolher, soComEstoque }:
             <li key={v.id}><button type="button" onClick={() => escolher(v)} className="cartao flex w-full items-center gap-3 p-2 text-left">
               <Foto path={v.foto_path} />
               <span className="min-w-0 flex-1"><b className="block">{v.produto}</b><span className="text-sm text-suave">{v.cor} · {v.quantidade} em estoque</span></span>
-              <span className="tabular-nums">{reais(v.preco_centavos)}</span>
+              <span className="text-right tabular-nums"><b>{reais(v.preco_centavos)}</b><span className="block text-sm text-suave">paguei {reais(v.custo_centavos)}</span></span>
             </button></li>))}</ul>
       }}</Carregar>
     </Janela>

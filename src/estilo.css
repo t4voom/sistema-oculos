@@ -2,19 +2,20 @@
 
 :root {
   color-scheme: light dark;
-  --fundo: #f6f4f0; --cartao: #ffffff; --texto: #25211d; --suave: #6d655d; --linha: #e2dcd3;
-  --destaque: #a94a08; --sobre: #ffffff; --bom: #1f7a4d; --ruim: #b3261e; --aviso: #fdf0dc;
+  --fundo: #f7f3ec; --cartao: #ffffff; --texto: #25211d; --suave: #6d655d; --linha: #e2dcd3;
+  --destaque: #a94a08; --sobre: #ffffff; --bom: #176239; --ruim: #b3261e; --aviso: #fbecd6; --lucro: #e2f3e9; --prejuizo: #fbe3e1; --heroi: #2a2420;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --fundo: #171513; --cartao: #221f1c; --texto: #f1ede7; --suave: #a89f95; --linha: #39342f;
-    --destaque: #f0a04b; --sobre: #221f1c; --bom: #6fcf9b; --ruim: #ff8a80; --aviso: #3a2c18;
+    --destaque: #f0a04b; --sobre: #221f1c; --bom: #6fcf9b; --ruim: #ff8a80; --aviso: #3a2c18; --lucro: #1c3528; --prejuizo: #43211f; --heroi: #33291f;
   }
 }
 @theme inline {
   --color-fundo: var(--fundo); --color-cartao: var(--cartao); --color-texto: var(--texto); --color-suave: var(--suave);
   --color-linha: var(--linha); --color-destaque: var(--destaque); --color-sobre: var(--sobre); --color-bom: var(--bom);
   --color-ruim: var(--ruim); --color-aviso: var(--aviso);
+  --color-lucro: var(--lucro); --color-prejuizo: var(--prejuizo); --color-heroi: var(--heroi);
 }
 @layer base {
   body { @apply bg-fundo text-texto antialiased; }
@@ -23,10 +24,10 @@
 }
 @layer components {
   /* 16px evita o zoom automático do iPhone ao tocar no campo */
-  .campo { @apply w-full min-h-11 rounded-lg border border-linha bg-cartao px-3 py-2 text-base; }
-  .botao { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-linha bg-cartao px-4 py-2 font-medium disabled:opacity-50; }
+  .campo { @apply w-full min-h-11 rounded-xl border border-linha bg-cartao px-3 py-2 text-base; }
+  .botao { @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-linha bg-cartao px-4 py-2 font-medium disabled:opacity-50; }
   .botao-principal { @apply border-destaque bg-destaque text-sobre; }
   .botao-perigo { @apply border-ruim text-ruim; }
-  .cartao { @apply rounded-xl border border-linha bg-cartao p-4; }
+  .cartao { @apply rounded-2xl bg-cartao p-4 shadow-[0_1px_3px_rgb(0_0_0/0.08)] dark:shadow-none; }
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.5); }

@@ -205,6 +205,38 @@ test('soma das movimentações sempre bate com o estoque', async () => {
   expect(r).toEqual([{ ok: true }, { ok: true }])
 })
 
+test('venda na Shopee desconta a taxa da plataforma e não a do cartão', async () => {
+  const v = await variante(); await entrada(v, 3, 1500)
+  await db.exec('insert into configuracoes (taxa_cartao_bp) values (399)')
+  const canal = (forma: string, c: string, taxa: number) => um(`select registrar_venda(p_id => gen_random_uuid(), p_itens => $1, p_forma => $2,
+    p_canal => $3, p_taxa_canal => $4) id`, [JSON.stringify([{ variante_id: v, quantidade: 1, preco_centavos: 7990 }]), forma, c, taxa])
+  expect(await venda((await canal('plataforma', 'shopee', 2048)).id)).toMatchObject({ taxa: 2048, lucro: 4442, saldo: 0 })
+  await falha(() => canal('pix', 'shopee', 0), /combine/)
+  await falha(() => canal('plataforma', 'direto', 0), /combine/)
+  await falha(() => canal('plataforma', 'shopee', 7991), /maior que a venda/)
+  expect((await um('select relatorio(hoje_sp(), hoje_sp()) r')).r.por_canal)
+    .toEqual([{ canal: 'shopee', vendas: 1, faturamento_centavos: 7990, lucro_centavos: 4442 }])
+})
+
+test('custo continua conhecido quando o estoque zera', async () => {
+  const v = await variante(); await entrada(v, 1, 1500)
+  await vender([[v, 1, 9000]])
+  expect((await um('select custo_centavos::int c, custo_medio_centavos m from vw_estoque where id = $1', [v]))).toEqual({ c: 1500, m: null })
+})
+
+test('corrigir custo muda o estoque, não as vendas feitas', async () => {
+  const v = await variante(); await entrada(v, 4, 1500)
+  const id = await vender([[v, 1, 9000]])
+  await db.query('select corrigir_custo($1, 1000)', [v])
+  expect(await estoque(v)).toEqual([3, 3000])
+  expect((await venda(id)).custo).toBe(1500)
+  const m = await um('select sum(quantidade)::int q, sum(valor_centavos)::int v from movimentacoes where variante_id = $1', [v])
+  expect(m).toEqual({ q: 3, v: 3000 })
+  await falha(() => db.query('select corrigir_custo($1, -1)', [v]), /quanto você pagou/)
+  await entrar(OUTRO)
+  await falha(() => db.query('select corrigir_custo($1, 1)', [v]), /não encontrado/)
+})
+
 test('data no futuro é recusada', async () => {
   const v = await variante(); await entrada(v, 1, 1)
   await falha(() => vender([[v, 1, 100]], { data: '2999-01-01' }), /futuro/)
@@ -238,4 +270,19 @@ test('segurança: outra conta não vê nem mexe nos meus dados', async () => {
   await entrar(null)
   await falha(() => db.query('select * from produtos'), /permission denied/)
   await falha(() => db.query('select resumo_inicio()'), /permission denied/)
+})
+
+test('atualizar da versão anterior preserva os dados', async () => {
+  const d = new PGlite()
+  for (const f of ['000_local', '001_inicial']) await d.exec(readFileSync(`banco/${f}.sql`, 'utf8'))
+  const p = uuid(), v = uuid(), id = uuid()
+  await d.exec(`insert into auth.users values ('${EU}'); set "request.jwt.claim.sub" = '${EU}';
+    insert into produtos (id, nome) values ('${p}', 'Antigo'); insert into variantes (id, produto_id, cor) values ('${v}', '${p}', 'Preto');
+    select movimentar_estoque('${v}', 1, 'estoque_inicial', 1234);
+    select registrar_venda('${id}', '[{"variante_id":"${v}","quantidade":1,"preco_centavos":5000}]', 'pix', p_ciente_uv => true)`)
+  await d.exec(readFileSync('banco/002_canais_e_custos.sql', 'utf8'))
+  expect((await d.query('select canal, lucro_centavos::int l from vw_vendas')).rows).toEqual([{ canal: 'direto', l: 3766 }])
+  expect((await d.query('select custo_centavos::int c from vw_estoque')).rows).toEqual([{ c: 1234 }])
+  await d.query('select cancelar_venda($1)', [id])
+  expect((await d.query('select quantidade q from variantes')).rows).toEqual([{ q: 1 }])
 })

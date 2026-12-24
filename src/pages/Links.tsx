@@ -50,7 +50,8 @@ export function Links() {
   const arquivar = useAcao((l: Link) => sql('update links set arquivado_em = case when arquivado_em is null then now() end where id = $1', [l.id]))
   return (
     <>
-      <Titulo acao={<button className="botao botao-principal" onClick={() => setAberto('novo')}>Novo link</button>}>Links de recompra</Titulo>
+      <Titulo voltar="/mais" acao={<button className="botao botao-principal" onClick={() => setAberto('novo')}>Novo link</button>}>Links de recompra</Titulo>
+      <p className="-mt-2 mb-4 text-suave">Guarde onde você compra cada óculos, para achar rápido na hora de repor.</p>
       <div className="mb-4 flex gap-2">
         <input className="campo" type="search" placeholder="Buscar" aria-label="Buscar links" value={busca} onChange={(e) => setBusca(e.target.value)} />
         <button className="botao shrink-0" aria-pressed={arquivados} onClick={() => setArquivados(!arquivados)}>{arquivados ? 'Ver ativos' : 'Arquivados'}</button>

@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { STATUS, data, hoje, reais, rpc, type Compra, type Estoque } from '../lib'
+import { STATUS, data, hoje, reais, rpc, type Compra } from '../lib'
 import { sql } from '../banco'
-import { Campo, Carregar, Confirmar, Dinheiro, Erro, Escolher, Etiqueta, Inteiro, Janela, Opcoes, Titulo, Vazio, useAcao } from '../ui'
+import { Campo, Carregar, Confirmar, Dinheiro, Erro, Escolher, Etiqueta, Foto, Inteiro, Janela, Opcoes, Titulo, Vazio, useAcao, useEstoque, useRascunho } from '../ui'
+import { OculosRapido } from './Produtos'
 
 const tom = (s: string) => (s === 'recebida' ? 'text-bom' : s === 'a_caminho' || s === 'parcial' ? 'text-destaque' : '')
 
@@ -17,7 +18,7 @@ export function Compras() {
   })
   return (
     <>
-      <Titulo acao={<Link className="botao botao-principal" to="/compras/nova">Nova compra</Link>}>Compras</Titulo>
+      <Titulo acao={<Link className="botao botao-principal" to="/compras/nova">+ Nova</Link>}>Compras</Titulo>
       <div className="mb-4"><Opcoes rotulo="Mostrar" opcoes={{ pendentes: 'A receber', todas: 'Todas' }} valor={filtro} mudar={setFiltro} /></div>
       <Carregar q={q}>{(lista) => lista.length === 0 ? <Vazio>{filtro === 'pendentes' ? 'Nada a receber no momento.' : 'Nenhuma compra registrada.'}</Vazio> : <>
         <ul className="space-y-3">{lista.map((c) => (
@@ -34,48 +35,60 @@ export function Compras() {
 
 export function NovaCompra() {
   const ir = useNavigate()
-  const [id] = useState(() => crypto.randomUUID())
-  const [itens, setItens] = useState<{ v: Estoque; quantidade: number; custo: number }[]>([])
-  const [f, setF] = useState({ data: hoje(), fornecedor: '', frete: 0, impostos: 0, observacao: '' })
-  const [escolhendo, setEscolhendo] = useState(false)
-  const mudar = (i: number, m: object) => setItens(itens.map((x, j) => (j === i ? { ...x, ...m } : x)))
-  const produtos = itens.reduce((s, i) => s + i.quantidade * i.custo, 0)
+  const estoque = useEstoque()
+  const [r, mudarR, limpar] = useRascunho('rascunho-compra', () => (
+    { id: crypto.randomUUID() as string, data: hoje(), fornecedor: '', frete: 0, impostos: 0, observacao: '', itens: [] as { id: string; quantidade: number; custo: number }[] }))
+  const [janela, setJanela] = useState<'escolher' | 'novo'>()
+  const mudar = (id: string, m: object) => mudarR({ itens: r.itens.map((x) => (x.id === id ? { ...x, ...m } : x)) })
+  const produtos = r.itens.reduce((s, i) => s + i.quantidade * i.custo, 0)
+  const semCusto = r.itens.some((i) => i.custo === 0)
   const a = useAcao(async () => {
-    if (itens.length === 0) throw new Error('Adicione pelo menos um item.')
+    if (r.itens.length === 0) throw new Error('Adicione pelo menos um óculos.')
     await rpc('registrar_compra', {
-      p_id: id, p_data: f.data, p_fornecedor: f.fornecedor, p_frete: f.frete, p_impostos: f.impostos, p_observacao: f.observacao,
-      p_itens: itens.map((i) => ({ variante_id: i.v.id, quantidade: i.quantidade, custo_centavos: i.custo })),
+      p_id: r.id, p_data: r.data, p_fornecedor: r.fornecedor, p_frete: r.frete, p_impostos: r.impostos, p_observacao: r.observacao,
+      p_itens: r.itens.map((i) => ({ variante_id: i.id, quantidade: i.quantidade, custo_centavos: i.custo })),
     })
-  }, () => ir(`/compras/${id}`, { replace: true }))
+  }, () => { limpar(); ir(`/compras/${r.id}`, { replace: true }) })
   return (
+    <>
     <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
-      <Titulo>Nova compra</Titulo>
-      {itens.map((x, i) => (
-        <div key={x.v.id} className="cartao space-y-3">
-          <div className="flex items-center justify-between gap-3"><b>{x.v.produto} <span className="font-normal text-suave">{x.v.cor}</span></b>
-            <button type="button" className="botao" onClick={() => setItens(itens.filter((_, j) => j !== i))}>Tirar</button></div>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Quantidade"><Inteiro min={1} valor={x.quantidade} mudar={(quantidade) => mudar(i, { quantidade })} /></Campo>
-            <Campo rotulo="Custo de cada"><Dinheiro valor={x.custo} mudar={(custo) => mudar(i, { custo })} /></Campo>
-          </div>
-        </div>))}
-      <button type="button" className="botao w-full" onClick={() => setEscolhendo(true)}>Adicionar produto</button>
-      <div className="grid grid-cols-2 gap-3">
-        <Campo rotulo="Frete"><Dinheiro valor={f.frete} mudar={(frete) => setF({ ...f, frete })} /></Campo>
-        <Campo rotulo="Impostos"><Dinheiro valor={f.impostos} mudar={(impostos) => setF({ ...f, impostos })} /></Campo>
-        <Campo rotulo="Data"><input className="campo" type="date" required value={f.data} onChange={(e) => setF({ ...f, data: e.target.value })} /></Campo>
-        <Campo rotulo="Fornecedor"><input className="campo" value={f.fornecedor} onChange={(e) => setF({ ...f, fornecedor: e.target.value })} /></Campo>
+      <Titulo voltar="/compras">Nova compra</Titulo>
+      {r.itens.map((x) => {
+        const v = estoque.data?.find((e) => e.id === x.id)
+        return (
+          <div key={x.id} className="cartao space-y-3">
+            <div className="flex items-center gap-3"><Foto path={v?.foto_path ?? null} /><span className="flex-1"><b className="block">{v?.produto}</b><span className="text-suave">{v?.cor}</span></span>
+              <button type="button" className="botao" onClick={() => mudarR({ itens: r.itens.filter((i) => i.id !== x.id) })}>Tirar</button></div>
+            <div className="grid grid-cols-2 gap-3">
+              <Campo rotulo="Quantidade"><Inteiro min={1} valor={x.quantidade} mudar={(quantidade) => mudar(x.id, { quantidade })} /></Campo>
+              <Campo rotulo="Paguei em cada"><Dinheiro valor={x.custo} mudar={(custo) => mudar(x.id, { custo })} /></Campo>
+            </div>
+          </div>)
+      })}
+      <button type="button" className={`botao w-full ${r.itens.length ? '' : 'botao-principal'}`} onClick={() => setJanela('escolher')}>{r.itens.length ? '+ Outro óculos' : 'Escolher óculos'}</button>
+      <div className="cartao space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Frete"><Dinheiro valor={r.frete} mudar={(frete) => mudarR({ frete })} /></Campo>
+          <Campo rotulo="Impostos"><Dinheiro valor={r.impostos} mudar={(impostos) => mudarR({ impostos })} /></Campo>
+          <Campo rotulo="Data"><input className="campo" type="date" required value={r.data} onChange={(e) => mudarR({ data: e.target.value })} /></Campo>
+          <Campo rotulo="Fornecedor"><input className="campo" value={r.fornecedor} onChange={(e) => mudarR({ fornecedor: e.target.value })} /></Campo>
+        </div>
+        <Campo rotulo="Observação"><textarea className="campo" rows={2} value={r.observacao} onChange={(e) => mudarR({ observacao: e.target.value })} /></Campo>
+        <p className="flex justify-between text-lg font-bold"><span>Total</span><span className="tabular-nums">{reais(produtos + r.frete + r.impostos)}</span></p>
       </div>
-      <Campo rotulo="Observação"><textarea className="campo" rows={2} value={f.observacao} onChange={(e) => setF({ ...f, observacao: e.target.value })} /></Campo>
-      <p className="flex justify-between text-lg font-bold"><span>Total</span><span className="tabular-nums">{reais(produtos + f.frete + f.impostos)}</span></p>
-      <p className="text-sm text-suave">Frete e impostos são divididos entre os itens pelo valor. O estoque só aumenta quando você registrar o recebimento.</p>
+      <p className="text-sm text-suave">Frete e impostos são divididos entre os óculos e entram no “Paguei”. O estoque só aumenta quando você tocar em “Receber mercadoria”.</p>
+      {semCusto && <p className="rounded-xl bg-aviso p-3">Há óculos com valor pago zerado. Confira antes de salvar.</p>}
       <Erro erro={a.error} />
-      <button className="botao botao-principal w-full" disabled={a.isPending}>{a.isPending ? 'Salvando…' : 'Salvar compra'}</button>
-      {escolhendo && <Escolher titulo="Adicionar produto" fechar={() => setEscolhendo(false)} escolher={(v) => {
-        if (!itens.some((i) => i.v.id === v.id)) setItens([...itens, { v, quantidade: 1, custo: v.custo_medio_centavos ?? 0 }])
-        setEscolhendo(false)
-      }} />}
+      <button className="botao botao-principal min-h-14 w-full text-lg" disabled={a.isPending || r.itens.length === 0}>{a.isPending ? 'Salvando…' : 'Salvar compra'}</button>
     </form>
+      {janela === 'escolher' && <Escolher titulo="Escolher óculos" fechar={() => setJanela(undefined)}
+        extra={<button type="button" className="botao w-full" onClick={() => setJanela('novo')}>+ Cadastrar óculos novo</button>}
+        escolher={(v) => {
+          if (!r.itens.some((i) => i.id === v.id)) mudarR({ itens: [...r.itens, { id: v.id, quantidade: 1, custo: v.custo_centavos ?? 0 }] })
+          setJanela(undefined)
+        }} />}
+      {janela === 'novo' && <OculosRapido fechar={() => setJanela(undefined)} criado={(id) => { mudarR({ itens: [...r.itens, { id, quantidade: 1, custo: 0 }] }); setJanela(undefined) }} />}
+    </>
   )
 }
 
@@ -114,7 +127,7 @@ export function CompraDetalhe() {
   return (
     <Carregar q={q}>{({ c, itens }) => !c ? <Vazio>Compra não encontrada.</Vazio> : (
       <div className="max-w-xl space-y-4">
-        <Titulo acao={<Etiqueta tom={tom(c.status)}>{STATUS[c.status]}</Etiqueta>}>{c.fornecedor ?? 'Compra'}</Titulo>
+        <Titulo voltar="/compras" acao={<Etiqueta tom={tom(c.status)}>{STATUS[c.status]}</Etiqueta>}>{c.fornecedor ?? 'Compra'}</Titulo>
         <p className="text-suave">{data(c.data)}{c.observacao && ` · ${c.observacao}`}</p>
         <ul className="cartao divide-y divide-linha py-1">{itens.map((i) => (
           <li key={i.id} className="flex justify-between gap-3 py-3">

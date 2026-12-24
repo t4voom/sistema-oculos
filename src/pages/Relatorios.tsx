@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { FORMAS, MOTIVOS, STATUS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, type Compra, type Estoque, type Venda } from '../lib'
+import { CANAIS, FORMAS, MOTIVOS, STATUS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, type Compra, type Estoque, type Venda } from '../lib'
 import { sql } from '../banco'
 import { Campo, Carregar, Erro, Opcoes, Titulo, Vazio, useAcao } from '../ui'
 import { Numero } from './Inicio'
@@ -9,6 +9,7 @@ type Rel = {
   vendas: number; pecas: number; faturamento_centavos: number; custo_centavos: number; taxas_centavos: number; lucro_centavos: number
   perdas: { motivo: string; pecas: number; valor_centavos: number }[]
   recebido: { forma: string; valor_centavos: number }[]
+  por_canal: { canal: string; vendas: number; faturamento_centavos: number; lucro_centavos: number }[]
   por_mes: { mes: string; faturamento_centavos: number; lucro_centavos: number }[]
   por_produto: { produto: string; cor: string; pecas: number; faturamento_centavos: number; margem_centavos: number }[]
 }
@@ -41,7 +42,7 @@ export function Relatorios() {
   const exportar = useAcao(async (oque: 'vendas' | 'compras' | 'estoque' | 'movimentacoes') => {
     if (oque !== 'estoque' && !valido) throw new Error('Escolha um período válido.')
     if (oque === 'vendas') csv('vendas', [
-      ['Data', (v: Venda) => data(v.data)], ['Cliente', (v) => v.cliente], ['Itens', (v) => v.descricao], ['Peças', (v) => v.pecas], ['Pagamento', (v) => FORMAS[v.forma]],
+      ['Data', (v: Venda) => data(v.data)], ['Cliente', (v) => v.cliente], ['Itens', (v) => v.descricao], ['Peças', (v) => v.pecas], ['Onde vendeu', (v) => CANAIS[v.canal]], ['Pagamento', (v) => FORMAS[v.forma]],
       ['Total', (v) => decimal(v.total_centavos)], ['Custo', (v) => decimal(v.custo_centavos)], ['Taxa', (v) => decimal(v.taxa_centavos)], ['Lucro', (v) => decimal(v.lucro_centavos)],
       ['Pago', (v) => decimal(v.pago_centavos)], ['Falta receber', (v) => (v.cancelada_em ? '' : decimal(v.saldo_centavos))], ['Vencimento', (v) => data(v.vencimento)],
       ['Situação', (v) => (v.cancelada_em ? 'Cancelada' : 'Concluída')], ['Observação', (v) => v.observacao],
@@ -52,7 +53,7 @@ export function Relatorios() {
     ], await sql<Compra>('select * from vw_compras where data between $1 and $2 order by data, criado_em', [de, ate]))
     if (oque === 'estoque') csv('estoque', [
       ['Produto', (v: Estoque) => v.produto], ['Marca', (v) => v.marca], ['Cor', (v) => v.cor], ['Quantidade', (v) => v.quantidade], ['Mínimo', (v) => v.estoque_minimo],
-      ['Custo médio', (v) => decimal(v.custo_medio_centavos)], ['Valor em estoque', (v) => decimal(v.valor_estoque_centavos)], ['Preço', (v) => decimal(v.preco_centavos)], ['Ativo', (v) => (v.ativo ? 'Sim' : 'Não')],
+      ['Paguei', (v) => decimal(v.custo_centavos)], ['Valor em estoque', (v) => decimal(v.valor_estoque_centavos)], ['Preço', (v) => decimal(v.preco_centavos)], ['Ativo', (v) => (v.ativo ? 'Sim' : 'Não')],
     ], await buscarEstoque())
     if (oque === 'movimentacoes') csv('movimentacoes', [
       ['Data', (m) => data(m.data)], ['Produto', (m) => m.nome], ['Cor', (m) => m.cor], ['Motivo', (m) => MOTIVOS[m.motivo]],
@@ -62,7 +63,7 @@ export function Relatorios() {
   })
   return (
     <div className="space-y-6">
-      <Titulo>Relatórios</Titulo>
+      <Titulo voltar="/mais">Relatórios</Titulo>
       <Opcoes rotulo="Período" opcoes={{ mes: 'Este mês', passado: 'Mês passado', ano: 'Este ano', outro: 'Outro' }} valor={tipo}
         mudar={(t) => { setTipo(t); if (t !== 'outro') setDatas(periodo(t)) }} />
       {tipo === 'outro' && <div className="grid grid-cols-2 gap-3">
@@ -72,17 +73,19 @@ export function Relatorios() {
       {!valido ? <Vazio>Escolha uma data inicial anterior à final.</Vazio> : <Carregar q={q}>{(r) => (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Numero nome="Faturamento" valor={reais(r.faturamento_centavos)} extra={`Vendas: ${r.vendas} · Peças: ${r.pecas}`} />
-            <Numero nome="Custo dos produtos" valor={reais(r.custo_centavos)} />
-            <Numero nome="Taxas de cartão" valor={reais(r.taxas_centavos)} />
-            <Numero nome="Lucro" valor={reais(r.lucro_centavos)} extra="Sem descontar perdas" />
+            <Numero nome="Vendi" valor={reais(r.faturamento_centavos)} extra={`Vendas: ${r.vendas} · Peças: ${r.pecas}`} />
+            <Numero nome="Paguei nos óculos" valor={reais(r.custo_centavos)} />
+            <Numero nome="Taxas" valor={reais(r.taxas_centavos)} />
+            <Numero nome="Lucro" valor={reais(r.lucro_centavos)} extra="Sem descontar perdas" tom={r.lucro_centavos >= 0 ? 'bg-lucro! text-bom' : 'bg-prejuizo! text-ruim'} />
           </div>
           <p className="text-sm text-suave">O fiado conta na data da venda, mesmo antes de receber. Trocas ajustam a venda original.</p>
-          {r.por_produto.length > 0 && <Tabela titulo="Por produto" colunas={['Produto', 'Peças', 'Vendido', 'Margem']}
+          {r.por_produto.length > 0 && <Tabela titulo="Por produto" colunas={['Produto', 'Peças', 'Vendido', 'Diferença']}
             linhas={r.por_produto.map((p) => [`${p.produto} ${p.cor}`, p.pecas, reais(p.faturamento_centavos), reais(p.margem_centavos)])} />}
+          {r.por_canal.length > 0 && <Tabela titulo="Onde vendi" colunas={['Lugar', 'Vendas', 'Vendido', 'Lucro']}
+            linhas={r.por_canal.map((c) => [CANAIS[c.canal], c.vendas, reais(c.faturamento_centavos), reais(c.lucro_centavos)])} />}
           {r.por_mes.length > 1 && <Tabela titulo="Por mês" colunas={['Mês', 'Vendido', 'Lucro']}
             linhas={r.por_mes.map((m) => [m.mes.split('-').reverse().join('/'), reais(m.faturamento_centavos), reais(m.lucro_centavos)])} />}
-          {r.recebido.length > 0 && <Tabela titulo="Dinheiro recebido no período" colunas={['Forma', 'Valor']} linhas={r.recebido.map((x) => [FORMAS[x.forma], reais(x.valor_centavos)])} />}
+          {r.recebido.length > 0 && <Tabela titulo="Pagamentos dos clientes (antes das taxas)" colunas={['Forma', 'Valor']} linhas={r.recebido.map((x) => [FORMAS[x.forma], reais(x.valor_centavos)])} />}
           {r.perdas.length > 0 && <Tabela titulo="Perdas (a preço de custo)" colunas={['Motivo', 'Peças', 'Valor']} linhas={r.perdas.map((x) => [MOTIVOS[x.motivo], x.pecas, reais(x.valor_centavos)])} />}
         </>)}</Carregar>}
       <section>

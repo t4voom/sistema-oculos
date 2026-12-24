@@ -10,10 +10,11 @@ export const hoje = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/
 export const data = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '')
 
 // ---- textos
-export const FORMAS: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', fiado: 'Fiado' }
+export const FORMAS: Record<string, string> = { pix: 'Pix', dinheiro: 'Dinheiro', cartao: 'Cartão', fiado: 'Fiado', plataforma: 'Pela plataforma' }
+export const CANAIS: Record<string, string> = { direto: 'Direto', shopee: 'Shopee', mercado_livre: 'M. Livre' }
 export const MOTIVOS: Record<string, string> = {
   estoque_inicial: 'Estoque inicial', compra: 'Compra', venda: 'Venda', troca: 'Troca', cancelamento: 'Cancelamento',
-  defeito: 'Defeito', brinde: 'Brinde', perda: 'Perda', ajuste: 'Ajuste de contagem',
+  defeito: 'Defeito', brinde: 'Brinde', perda: 'Perda', ajuste: 'Ajuste de contagem', correcao_custo: 'Correção de custo',
 }
 export const STATUS: Record<string, string> = {
   a_caminho: 'A caminho', parcial: 'Recebida em parte', recebida: 'Recebida', encerrada: 'Encerrada', cancelada: 'Cancelada',
@@ -24,11 +25,12 @@ export type Estoque = {
   id: string; produto_id: string; produto: string; marca: string | null; cor: string; foto_path: string | null
   estoque_minimo: number; quantidade: number; valor_estoque_centavos: number; custo_medio_centavos: number | null
   preco_centavos: number; uv_confirmado: boolean; polarizado: boolean; estoque_baixo: boolean; ativo: boolean
+  custo_centavos: number | null // quanto foi pago por peça
 }
 export type Venda = {
   id: string; data: string; cliente: string | null; forma: string; vencimento: string | null; desconto_centavos: number
   observacao: string | null; cancelada_em: string | null; descricao: string | null; pecas: number; total_centavos: number
-  custo_centavos: number; taxa_centavos: number; pago_centavos: number; saldo_centavos: number; lucro_centavos: number
+  custo_centavos: number; taxa_centavos: number; pago_centavos: number; saldo_centavos: number; lucro_centavos: number; canal: string
 }
 export type Compra = {
   id: string; data: string; fornecedor: string | null; frete_centavos: number; impostos_centavos: number
@@ -37,6 +39,32 @@ export type Compra = {
 export type Link = {
   id: string; produto_id: string | null; titulo: string; url: string; fornecedor: string | null
   preco_centavos: number | null; observacao: string | null; arquivado_em: string | null
+}
+
+// ---- taxas das plataformas
+/** Faixa por preço da peça: vale até `ate` (nulo = sem limite). bp = centésimos de por cento. */
+export type Faixa = { ate: number | null; bp: number; fixo: number }
+export type Config = { taxa_cartao_bp: number; taxas_canais: Record<string, Faixa[]>; ultimo_backup_em: string | null }
+// Shopee: tabela divulgada para outubro de 2026. Mercado Livre: anúncio Clássico, sem o envio. Editáveis em Ajustes.
+export const TAXAS_PADRAO: Record<string, Faixa[]> = {
+  shopee: [{ ate: 7999, bp: 2000, fixo: 450 }, { ate: 9999, bp: 1400, fixo: 1600 }, { ate: 19999, bp: 1400, fixo: 2000 }, { ate: null, bp: 1400, fixo: 2600 }],
+  mercado_livre: [{ ate: null, bp: 1400, fixo: 0 }],
+}
+export const buscarConfig = async (): Promise<Config> => {
+  const [c] = await sql<Config>('select taxa_cartao_bp, taxas_canais, ultimo_backup_em from configuracoes')
+  return { taxa_cartao_bp: c?.taxa_cartao_bp ?? 0, taxas_canais: { ...TAXAS_PADRAO, ...c?.taxas_canais }, ultimo_backup_em: c?.ultimo_backup_em ?? null }
+}
+export const salvarConfig = (coluna: keyof Config, valor: unknown) =>
+  sql(`insert into configuracoes (${coluna}) values ($1) on conflict (user_id) do update set ${coluna} = excluded.${coluna}`, [valor])
+/** Taxa estimada: a faixa depende do preço de cada peça já com o desconto. */
+export function taxaCanal(faixas: Faixa[], itens: { quantidade: number; preco: number }[], desconto: number) {
+  const bruto = itens.reduce((s, i) => s + i.quantidade * i.preco, 0)
+  if (bruto <= desconto) return 0
+  return itens.reduce((s, i) => {
+    const preco = i.preco * (1 - desconto / bruto)
+    const f = faixas.find((x) => x.ate === null || Math.round(preco) <= x.ate) ?? faixas[faixas.length - 1]
+    return s + i.quantidade * Math.min(Math.round(preco), Math.round((preco * f.bp) / 10000) + f.fixo)
+  }, 0)
 }
 
 // ---- banco

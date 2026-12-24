@@ -5,20 +5,21 @@ import { HashRouter, Link, NavLink, Route, Routes, useLocation } from 'react-rou
 import './estilo.css'
 import { abrir } from './banco'
 import { cache } from './lib'
-import { Ajustes, Mais } from './pages/Ajustes'
+import { Ajuda, Ajustes, Mais } from './pages/Ajustes'
 import { CompraDetalhe, Compras, NovaCompra } from './pages/Compras'
 import { Inicio } from './pages/Inicio'
 import { Links } from './pages/Links'
 import { ProdutoDetalhe, ProdutoForm, Produtos } from './pages/Produtos'
 import { Relatorios } from './pages/Relatorios'
 import { NovaVenda, VendaDetalhe, Vendas } from './pages/Vendas'
-import { Erro, Vazio } from './ui'
+import { Erro, Icone, Vazio } from './ui'
 
 const MENU: [string, string, string, string][] = [
   // rota, nome, ícone, onde aparece
-  ['/', 'Início', '🏠', ''], ['/vendas', 'Vendas', '💰', ''], ['/produtos', 'Produtos', '🕶️', ''], ['/compras', 'Compras', '📦', ''],
-  ['/mais', 'Mais', '☰', 'md:hidden'], ['/links', 'Links', '🔗', 'max-md:hidden'],
-  ['/relatorios', 'Relatórios', '📊', 'max-md:hidden'], ['/ajustes', 'Ajustes', '⚙️', 'max-md:hidden'],
+  ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/compras', 'Compras', 'compras', ''],
+  ['/mais', 'Mais', 'mais', 'md:hidden'], ['/links', 'Links', 'links', 'max-md:hidden'],
+  ['/relatorios', 'Relatórios', 'relatorios', 'max-md:hidden'], ['/ajustes', 'Ajustes', 'ajustes', 'max-md:hidden'],
+  ['/ajuda', 'Como usar', 'ajuda', 'max-md:hidden'],
 ]
 
 function App() {
@@ -37,7 +38,7 @@ function App() {
           <li key={rota} className={`flex-1 md:flex-none ${onde}`}>
             <NavLink to={rota} end={rota === '/'} className={({ isActive }) =>
               `flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg text-xs md:min-h-11 md:flex-row md:justify-start md:gap-3 md:px-3 md:text-base ${isActive ? 'font-bold text-destaque' : 'text-suave'}`}>
-              <span aria-hidden className="text-lg">{icone}</span>{nome}
+              <Icone nome={icone} />{nome}
             </NavLink>
           </li>))}</ul>
       </nav>
@@ -56,6 +57,7 @@ function App() {
           <Route path="/vendas/:id" element={<VendaDetalhe />} />
           <Route path="/relatorios" element={<Relatorios />} />
           <Route path="/ajustes" element={<Ajustes />} />
+          <Route path="/ajuda" element={<Ajuda />} />
           <Route path="/mais" element={<Mais />} />
           <Route path="*" element={<Vazio>Página não encontrada. <Link className="underline" to="/">Voltar ao início</Link></Vazio>} />
         </Routes>

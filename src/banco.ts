@@ -1,13 +1,14 @@
 import { PGlite, types } from '@electric-sql/pglite'
 import preparo from '../banco/000_local.sql?raw'
 import inicial from '../banco/001_inicial.sql?raw'
+import canais from '../banco/002_canais_e_custos.sql?raw'
 
 // O banco é um Postgres que roda dentro do navegador e fica salvo no aparelho (IndexedDB).
 const USUARIO = '00000000-0000-0000-0000-000000000001'
 let db: PGlite
 
 // Mudou o banco? Acrescente um arquivo no fim da lista; nunca edite os anteriores.
-const VERSOES = [preparo, inicial]
+const VERSOES = [preparo, inicial, canais]
 
 async function iniciar() {
   // Duas abas gravando ao mesmo tempo corromperiam os dados: só uma fica aberta.
@@ -57,8 +58,16 @@ export async function restaurarBackup(conteudo: string) {
   if ((b.versao ?? 0) > VERSOES.length) throw new Error('Este backup é de uma versão mais nova. Atualize o sistema antes.')
   await db.transaction(async (tx) => {
     await tx.exec(`truncate ${TABELAS.join(', ')}`)
-    for (const t of TABELAS) await tx.query(
-      `insert into ${t} overriding system value select * from jsonb_populate_recordset(null::${t}, $1::jsonb)`, [JSON.stringify(b.dados![t] ?? [])])
+    for (const t of TABELAS) {
+      const linhas = (b.dados![t] ?? []) as object[]
+      if (linhas.length === 0) continue
+      // Backup antigo não tem as colunas novas: grava só as que existem dos dois lados e o resto usa o padrão.
+      const existe = await tx.query<{ c: string }>(
+        `select quote_ident(column_name) as c from information_schema.columns where table_schema = 'public' and table_name = $1 and column_name = any($2)`, [t, Object.keys(linhas[0])])
+      const colunas = existe.rows.map((r) => r.c).join(', ')
+      await tx.query(`insert into ${t} (${colunas}) overriding system value select ${colunas} from jsonb_populate_recordset(null::${t}, $1::jsonb)`, [JSON.stringify(linhas)])
+    }
+    await tx.exec('select _preencher_custos()')
     await tx.exec(`select setval(pg_get_serial_sequence('movimentacoes', 'id'), (select coalesce(max(id), 0) + 1 from movimentacoes), false)`)
   })
 }
