@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { sql } from '../banco'
-import { reais, rpc, type Link } from '../lib'
-import { Campo, Carregar, Dinheiro, Erro, Janela, Precos, Titulo, Vazio, combina, useAcao, useEstoque } from '../ui'
+import { reais, rpc, type Link as LinkCompra } from '../lib'
+import { Campo, Carregar, Dinheiro, Erro, Foto, Janela, Precos, Titulo, Vazio, combina, useAcao, useEstoque } from '../ui'
 
 export function LinkForm({ link, produtoId, titulo, preco, fechar }:
-  { link?: Link; produtoId?: string; titulo?: string; preco?: number | null; fechar: () => void }) {
+  { link?: LinkCompra; produtoId?: string; titulo?: string; preco?: number | null; fechar: () => void }) {
   const estoque = useEstoque()
   const [novoId] = useState(() => crypto.randomUUID())
   const [f, setF] = useState({
@@ -45,13 +45,16 @@ export function Links() {
   const ir = useNavigate()
   const [busca, setBusca] = useState('')
   const [arquivados, setArquivados] = useState(false)
-  const [aberto, setAberto] = useState<Link | 'novo'>()
+  const [aberto, setAberto] = useState<LinkCompra | 'novo'>()
   const q = useQuery({
     queryKey: ['links'],
-    queryFn: () => sql<Link & { produto: string | null; venda: number | null }>(
-      'select l.*, p.nome as produto, p.preco_centavos as venda from links l left join produtos p on p.id = l.produto_id order by l.criado_em desc, l.id'),
+    queryFn: () => sql<LinkCompra & { produto: string | null; venda: number | null; foto: string | null }>(
+      `select l.*, p.nome as produto, p.preco_centavos as venda,
+         (select v.foto_path from variantes v where v.produto_id = l.produto_id and v.foto_path is not null
+          order by v.arquivada_em is not null, v.cor limit 1) as foto
+       from links l left join produtos p on p.id = l.produto_id order by l.criado_em desc, l.id`),
   })
-  const arquivar = useAcao(async (l: Link) => {
+  const arquivar = useAcao(async (l: LinkCompra) => {
     await sql('update links set arquivado_em = case when arquivado_em is null then now() end where id = $1', [l.id])
     await rpc('usar_preco_do_link', { p_link: l.id }) // reativado: o preço volta a valer
   })
@@ -69,8 +72,11 @@ export function Links() {
         return lista.length === 0 ? <Vazio>{busca || arquivados ? 'Nenhum link aqui.' : 'Cole aqui o link do primeiro óculos que você comprou.'}</Vazio>
           : <ul className="grid items-start gap-4 md:grid-cols-2">{lista.map((l) => (
             <li key={l.id} className="cartao">
-              <div className="flex justify-between gap-3"><b className="min-w-0 break-words">{l.titulo}</b>{!l.produto_id && <span className="tabular-nums">{reais(l.preco_centavos)}</span>}</div>
-              <p className="text-sm text-suave">{[l.fornecedor, l.produto ? `Óculos: ${l.produto}` : null].filter(Boolean).join(' · ')}</p>
+              <div className="flex items-center gap-4">
+                {l.produto_id ? <Link to={`/produtos/${l.produto_id}`} aria-label={`Ver ${l.produto}`} className="shrink-0"><Foto path={l.foto} grande /></Link> : <Foto path={null} grande />}
+                <div className="min-w-0 flex-1"><b className="line-clamp-3 break-words" title={l.titulo}>{l.titulo}</b>
+                  <p className="text-sm text-suave">{[l.fornecedor, l.produto ? `Óculos: ${l.produto}` : null].filter(Boolean).join(' · ')}</p></div>
+                {!l.produto_id && <span className="tabular-nums">{reais(l.preco_centavos)}</span>}</div>
               {l.produto_id && <div className="mt-4 border-t border-linha pt-4"><Precos custo={l.preco_centavos} preco={l.venda ?? 0} /></div>}
               {l.observacao && <p className="mt-1 text-sm">{l.observacao}</p>}
               <div className="mt-4 flex flex-wrap gap-2">
