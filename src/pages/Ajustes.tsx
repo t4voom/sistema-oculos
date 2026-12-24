@@ -2,30 +2,31 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { gerarBackup, restaurarBackup } from '../banco'
 import { TAXAS_PADRAO, baixar, data, hoje, reais, salvarConfig, type Config, type Faixa } from '../lib'
+import { VERSAO } from '../versao'
 import { Campo, Carregar, Confirmar, Dinheiro, Erro, Icone, Titulo, useAcao, useConfig } from '../ui'
 
 export function Mais() {
-  const itens = [['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'],
-    ['/links', 'links', 'Links de recompra', 'Onde comprar cada óculos'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
+  const itens = [['/ajuda', 'ajuda', 'Como usar', 'Aprenda em 2 minutos'], ['/relatorios', 'relatorios', 'Relatórios', 'Quanto você vendeu e lucrou'], ['/ajustes', 'ajustes', 'Ajustes e backup', 'Taxas e cópia de segurança']]
   return (
     <>
       <Titulo>Mais</Titulo>
       <div className="grid gap-3">{itens.map(([rota, icone, nome, dica]) => (
         <Link key={rota} className="cartao flex items-center gap-4" to={rota}><span className="text-destaque"><Icone nome={icone} /></span>
           <span><b className="block">{nome}</b><span className="text-sm text-suave">{dica}</span></span></Link>))}</div>
+      <p className="mt-4 text-sm text-suave">Versão de {VERSAO}</p>
     </>
   )
 }
 
 export function Ajuda() {
   const passos: [string, string, string, string][] = [
-    ['Cadastre o óculos', 'Informe o nome, quanto pagou, por quanto vende e quantos já tem.', '/produtos/novo', 'Cadastrar óculos'],
-    ['Comprou mais? Registre a compra', 'Coloque os óculos, o frete e os impostos. Quando chegar, toque em “Receber mercadoria”: só aí o estoque aumenta.', '/compras/nova', 'Registrar compra'],
+    ['Guarde o link de onde você compra', 'Cole o endereço e coloque quanto pagou. Depois toque em “Virar óculos”.', '/links', 'Ir para os links'],
+    ['Chegaram os óculos? Aumente o estoque', 'Abra o óculos e toque em “Chegou mais”. O valor pago vem do link.', '/produtos', 'Ver óculos'],
     ['Vendeu? Registre a venda', 'Escolha o óculos, onde vendeu e confira o lucro antes de concluir. O estoque baixa sozinho.', '/vendas/nova', 'Registrar venda'],
     ['Salve um backup toda semana', 'Os dados ficam só neste aparelho. Guarde o arquivo no e-mail ou na nuvem.', '/ajustes', 'Ir para o backup'],
   ]
   const palavras = [
-    ['Paguei', 'O custo de cada peça, já com a parte do frete e dos impostos. Se você comprou por preços diferentes, é a média.'],
+    ['Paguei', 'O valor que está no link de compra do óculos. Se pagou frete, some a parte de cada peça. Mudou o preço no link, muda aqui.'],
     ['Diferença', 'Preço de venda menos o que você pagou. Ainda não desconta as taxas.'],
     ['Lucro', 'O que sobra da venda depois do custo e das taxas do cartão ou da plataforma. Embalagem, anúncios e impostos sobre a venda não entram.'],
     ['Fiado', 'Venda que o cliente paga depois. Conta como vendida no dia da venda, e o que falta aparece em “A receber”.'],

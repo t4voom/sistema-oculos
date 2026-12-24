@@ -7,7 +7,7 @@ import { buscarConfig, buscarEstoque, cache, reais, type Estoque } from './lib'
 const TRACOS: Record<string, string> = {
   inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', vendas: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
   produtos: 'M3 9h7v2a3.5 3.5 0 0 1-7 0zM14 9h7v2a3.5 3.5 0 0 1-7 0zM10 10q2-1.500 4 0',
-  compras: 'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8', mais: 'M4 7h16M4 12h16M4 17h16',
+  mais: 'M4 7h16M4 12h16M4 17h16',
   links: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1',
   relatorios: 'M5 20v-8M12 20V5M19 20v-11M3 20h18', ajustes: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',
   ajuda: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.300-1 .8-1 1.700M12 16.800v.1', voltar: 'M15 5l-7 7 7 7',

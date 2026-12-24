@@ -2,13 +2,14 @@ import { PGlite, types } from '@electric-sql/pglite'
 import preparo from '../banco/000_local.sql?raw'
 import inicial from '../banco/001_inicial.sql?raw'
 import canais from '../banco/002_canais_e_custos.sql?raw'
+import custoDoLink from '../banco/003_custo_do_link.sql?raw'
 
 // O banco é um Postgres que roda dentro do navegador e fica salvo no aparelho (IndexedDB).
 const USUARIO = '00000000-0000-0000-0000-000000000001'
 let db: PGlite
 
 // Mudou o banco? Acrescente um arquivo no fim da lista; nunca edite os anteriores.
-const VERSOES = [preparo, inicial, canais]
+const VERSOES = [preparo, inicial, canais, custoDoLink]
 
 async function iniciar() {
   // Duas abas gravando ao mesmo tempo corromperiam os dados: só uma fica aberta.

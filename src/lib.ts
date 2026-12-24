@@ -16,9 +16,6 @@ export const MOTIVOS: Record<string, string> = {
   estoque_inicial: 'Estoque inicial', compra: 'Compra', venda: 'Venda', troca: 'Troca', cancelamento: 'Cancelamento',
   defeito: 'Defeito', brinde: 'Brinde', perda: 'Perda', ajuste: 'Ajuste de contagem', correcao_custo: 'Correção de custo',
 }
-export const STATUS: Record<string, string> = {
-  a_caminho: 'A caminho', parcial: 'Recebida em parte', recebida: 'Recebida', encerrada: 'Encerrada', cancelada: 'Cancelada',
-}
 
 // ---- tipos
 export type Estoque = {
@@ -31,10 +28,6 @@ export type Venda = {
   id: string; data: string; cliente: string | null; forma: string; vencimento: string | null; desconto_centavos: number
   observacao: string | null; cancelada_em: string | null; descricao: string | null; pecas: number; total_centavos: number
   custo_centavos: number; taxa_centavos: number; pago_centavos: number; saldo_centavos: number; lucro_centavos: number; canal: string
-}
-export type Compra = {
-  id: string; data: string; fornecedor: string | null; frete_centavos: number; impostos_centavos: number
-  observacao: string | null; descricao: string; pecas: number; recebidas: number; total_centavos: number; status: string
 }
 export type Link = {
   id: string; produto_id: string | null; titulo: string; url: string; fornecedor: string | null

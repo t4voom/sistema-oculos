@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { CANAIS, FORMAS, MOTIVOS, STATUS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, type Compra, type Estoque, type Venda } from '../lib'
+import { CANAIS, FORMAS, MOTIVOS, buscarEstoque, csv, data, decimal, hoje, reais, rpc, type Estoque, type Venda } from '../lib'
 import { sql } from '../banco'
 import { Campo, Carregar, Erro, Opcoes, Titulo, Vazio, useAcao } from '../ui'
 import { Numero } from './Inicio'
@@ -39,7 +39,7 @@ export function Relatorios() {
   const [[de, ate], setDatas] = useState(() => periodo('mes'))
   const valido = Boolean(de && ate && de <= ate)
   const q = useQuery({ queryKey: ['relatorio', de, ate], enabled: valido, queryFn: () => rpc<Rel>('relatorio', { p_inicio: de, p_fim: ate }) })
-  const exportar = useAcao(async (oque: 'vendas' | 'compras' | 'estoque' | 'movimentacoes') => {
+  const exportar = useAcao(async (oque: 'vendas' | 'estoque' | 'movimentacoes') => {
     if (oque !== 'estoque' && !valido) throw new Error('Escolha um período válido.')
     if (oque === 'vendas') csv('vendas', [
       ['Data', (v: Venda) => data(v.data)], ['Cliente', (v) => v.cliente], ['Itens', (v) => v.descricao], ['Peças', (v) => v.pecas], ['Onde vendeu', (v) => CANAIS[v.canal]], ['Pagamento', (v) => FORMAS[v.forma]],
@@ -47,10 +47,6 @@ export function Relatorios() {
       ['Pago', (v) => decimal(v.pago_centavos)], ['Falta receber', (v) => (v.cancelada_em ? '' : decimal(v.saldo_centavos))], ['Vencimento', (v) => data(v.vencimento)],
       ['Situação', (v) => (v.cancelada_em ? 'Cancelada' : 'Concluída')], ['Observação', (v) => v.observacao],
     ], await sql<Venda>('select * from vw_vendas where data between $1 and $2 order by data, criado_em', [de, ate]))
-    if (oque === 'compras') csv('compras', [
-      ['Data', (c: Compra) => data(c.data)], ['Fornecedor', (c) => c.fornecedor], ['Itens', (c) => c.descricao], ['Peças', (c) => c.pecas], ['Recebidas', (c) => c.recebidas],
-      ['Frete', (c) => decimal(c.frete_centavos)], ['Impostos', (c) => decimal(c.impostos_centavos)], ['Total', (c) => decimal(c.total_centavos)], ['Situação', (c) => STATUS[c.status]],
-    ], await sql<Compra>('select * from vw_compras where data between $1 and $2 order by data, criado_em', [de, ate]))
     if (oque === 'estoque') csv('estoque', [
       ['Produto', (v: Estoque) => v.produto], ['Marca', (v) => v.marca], ['Cor', (v) => v.cor], ['Quantidade', (v) => v.quantidade], ['Mínimo', (v) => v.estoque_minimo],
       ['Paguei', (v) => decimal(v.custo_centavos)], ['Valor em estoque', (v) => decimal(v.valor_estoque_centavos)], ['Preço', (v) => decimal(v.preco_centavos)], ['Ativo', (v) => (v.ativo ? 'Sim' : 'Não')],
@@ -91,7 +87,7 @@ export function Relatorios() {
       <section>
         <h2 className="mb-2 font-bold">Exportar CSV</h2>
         <div className="flex flex-wrap gap-2">
-          {([['vendas', 'Vendas'], ['compras', 'Compras'], ['movimentacoes', 'Movimentações'], ['estoque', 'Estoque atual']] as const).map(([k, t]) =>
+          {([['vendas', 'Vendas'], ['movimentacoes', 'Movimentações'], ['estoque', 'Estoque atual']] as const).map(([k, t]) =>
             <button key={k} className="botao" disabled={exportar.isPending} onClick={() => exportar.mutate(k)}>{t}</button>)}
         </div>
         <Erro erro={exportar.error} />

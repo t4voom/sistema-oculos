@@ -73,31 +73,6 @@ const vazio: Dados = { nome: '', marca: '', formato: '', descricao: '', polariza
 type Cor = { id: string; cor: string; minimo: number; foto: File | null; quantidade: number }
 const corNova = (): Cor => ({ id: crypto.randomUUID(), cor: '', minimo: 0, foto: null, quantidade: 0 })
 
-/** Cadastro rápido, usado dentro da compra: o custo vem da própria compra. */
-export function OculosRapido({ fechar, criado }: { fechar: () => void; criado: (varianteId: string) => void }) {
-  const [ids] = useState(() => ({ p: crypto.randomUUID(), v: crypto.randomUUID() }))
-  const [f, setF] = useState(vazio)
-  const [cor, setCor] = useState('')
-  const a = useAcao(async () => {
-    await sql(`insert into produtos (id, ${COLUNAS}) values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing`, [ids.p, ...paraBanco(f)])
-    await sql('insert into variantes (id, produto_id, cor) values ($1, $2, $3)', [ids.v, ids.p, cor.trim()])
-  }, () => criado(ids.v))
-  return (
-    <Janela titulo="Óculos novo" fechar={fechar}>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
-        <Campo rotulo="Nome"><input className="campo" required value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
-        <div className="grid grid-cols-2 gap-3">
-          <Campo rotulo="Cor"><input className="campo" required value={cor} onChange={(e) => setCor(e.target.value)} /></Campo>
-          <Campo rotulo="Por quanto vendo"><Dinheiro valor={f.preco_centavos} mudar={(preco_centavos) => setF({ ...f, preco_centavos })} /></Campo>
-        </div>
-        <Uv f={f} setF={setF} />
-        <Erro erro={a.error} />
-        <button className="botao botao-principal w-full" disabled={a.isPending}>Cadastrar e usar na compra</button>
-      </form>
-    </Janela>
-  )
-}
-
 export function ProdutoForm() {
   const [params] = useSearchParams()
   const linkId = params.get('link')
@@ -136,12 +111,12 @@ function NovoProduto({ link }: { link?: LinkCompra }) {
         p_variante: c.id, p_quantidade: c.quantidade, p_motivo: 'estoque_inicial', p_custo_unitario: custo,
       }))
     }
-    if (link) await passo('link', () => sql('update links set produto_id = $1 where id = $2', [id, link.id]))
+    if (link) await passo('link', () => sql('update links set produto_id = $1, preco_centavos = $3 where id = $2', [id, link.id, custo || null]))
   }, () => ir(`/produtos/${id}`, { replace: true }))
   return (
     <form className="max-w-xl space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
       <Titulo voltar="/produtos">Novo óculos</Titulo>
-      {link && <p className="text-suave">A partir do link “{link.titulo}”.</p>}
+      {link && <p className="text-suave">A partir do link “{link.titulo}”. O valor pago veio de lá.</p>}
       <div className="cartao space-y-4">
         <Campo rotulo="Nome"><input className="campo" required placeholder="Ex.: Aviador polarizado" value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} /></Campo>
         <div className="grid grid-cols-2 gap-3">
@@ -187,14 +162,14 @@ function EditarProduto({ p, fechar }: { p: Produto; fechar: () => void }) {
   )
 }
 
-function EditarCor({ produtoId, v, fechar }: { produtoId: string; v?: Estoque; fechar: () => void }) {
+function EditarCor({ produtoId, custo, v, fechar }: { produtoId: string; custo: number | null; v?: Estoque; fechar: () => void }) {
   const [cor, setCor] = useState(v?.cor ?? '')
   const [estoque_minimo, setMinimo] = useState(v?.estoque_minimo ?? 0)
   const [foto, setFoto] = useState<File | null>(null)
   const a = useAcao(async () => {
     const linha = [cor.trim(), estoque_minimo, foto ? await enviarFoto(foto) : v?.foto_path ?? null]
     if (v) await sql('update variantes set cor = $1, estoque_minimo = $2, foto_path = $3 where id = $4', [...linha, v.id])
-    else await sql('insert into variantes (cor, estoque_minimo, foto_path, produto_id) values ($1, $2, $3, $4)', [...linha, produtoId])
+    else await sql('insert into variantes (cor, estoque_minimo, foto_path, produto_id, ultimo_custo_centavos) values ($1, $2, $3, $4, $5)', [...linha, produtoId, custo])
   }, fechar)
   return (
     <Janela titulo={v ? 'Editar cor' : 'Nova cor'} fechar={fechar}>
@@ -209,28 +184,28 @@ function EditarCor({ produtoId, v, fechar }: { produtoId: string; v?: Estoque; f
   )
 }
 
-function Movimentar({ v, fechar }: { v: Estoque; fechar: () => void }) {
-  const [sentido, setSentido] = useState('saida')
-  const [motivo, setMotivo] = useState('defeito')
+function Movimentar({ v, doLink, entrada, fechar }: { v: Estoque; doLink: boolean; entrada: boolean; fechar: () => void }) {
+  const [sentido, setSentido] = useState(entrada ? 'entrada' : 'saida')
+  const [motivo, setMotivo] = useState(entrada ? 'ajuste' : 'defeito')
   const [quantidade, setQuantidade] = useState(1)
   const [custo, setCusto] = useState(v.custo_centavos ?? 0)
   const [obs, setObs] = useState('')
-  const motivos = sentido === 'saida' ? ['defeito', 'brinde', 'perda', 'ajuste'] : ['ajuste', 'estoque_inicial']
   const a = useAcao(() => rpc('movimentar_estoque', {
     p_variante: v.id, p_quantidade: sentido === 'saida' ? -quantidade : quantidade, p_motivo: motivo,
     p_custo_unitario: sentido === 'saida' ? null : custo, p_observacao: obs,
   }), fechar)
   return (
-    <Janela titulo={`Ajustar estoque: ${v.cor}`} fechar={fechar}>
+    <Janela titulo={entrada ? `Chegou mais: ${v.cor}` : `Ajustar estoque: ${v.cor}`} fechar={fechar}>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); a.mutate() }}>
         <p>Hoje há <b>{v.quantidade}</b> em estoque.</p>
-        <Opcoes rotulo="Tipo" opcoes={{ saida: 'Tirar', entrada: 'Colocar' }} valor={sentido} mudar={(s) => { setSentido(s); setMotivo(s === 'saida' ? 'defeito' : 'ajuste') }} />
-        <Campo rotulo="Motivo"><select className="campo" value={motivo} onChange={(e) => setMotivo(e.target.value)}>{motivos.map((m) => <option key={m} value={m}>{MOTIVOS[m]}</option>)}</select></Campo>
-        <Campo rotulo="Quantidade"><Inteiro min={1} valor={quantidade} mudar={setQuantidade} /></Campo>
-        {sentido === 'entrada' && <Campo rotulo="Quanto paguei em cada"><Dinheiro valor={custo} mudar={setCusto} /></Campo>}
+        {!entrada && <Opcoes rotulo="Tipo" opcoes={{ saida: 'Tirar', entrada: 'Colocar' }} valor={sentido} mudar={(s) => { setSentido(s); setMotivo(s === 'saida' ? 'defeito' : 'ajuste') }} />}
+        {sentido === 'saida' && <Campo rotulo="Motivo"><select className="campo" value={motivo} onChange={(e) => setMotivo(e.target.value)}>{['defeito', 'brinde', 'perda', 'ajuste'].map((m) => <option key={m} value={m}>{MOTIVOS[m]}</option>)}</select></Campo>}
+        <Campo rotulo={sentido === 'entrada' ? 'Quantos chegaram' : 'Quantidade'}><Inteiro min={1} valor={quantidade} mudar={setQuantidade} /></Campo>
+        {sentido === 'entrada' && doLink && <p className="text-suave">Paguei {reais(v.custo_centavos)} em cada, pelo preço do link. Se mudou, edite o link.</p>}
+        {sentido === 'entrada' && !doLink && <Campo rotulo="Quanto paguei em cada"><Dinheiro valor={custo} mudar={setCusto} /></Campo>}
         <Campo rotulo="Observação"><input className="campo" value={obs} onChange={(e) => setObs(e.target.value)} /></Campo>
         <Erro erro={a.error} />
-        <button className="botao botao-principal w-full" disabled={a.isPending}>Registrar</button>
+        <button className="botao botao-principal w-full" disabled={a.isPending}>{sentido === 'entrada' ? 'Colocar no estoque' : 'Registrar'}</button>
       </form>
     </Janela>
   )
@@ -254,7 +229,7 @@ function Historico({ v, fechar }: { v: Estoque; fechar: () => void }) {
   const [limite, setLimite] = useState(50)
   const q = useQuery({
     queryKey: ['historico', v.id, limite],
-    queryFn: () => sql<{ id: number; data: string; quantidade: number; valor_centavos: number; motivo: string; observacao: string | null; venda_id: string | null; compra_id: string | null }>(
+    queryFn: () => sql<{ id: number; data: string; quantidade: number; valor_centavos: number; motivo: string; observacao: string | null; venda_id: string | null  }>(
       'select * from movimentacoes where variante_id = $1 order by id desc limit $2', [v.id, limite]),
   })
   return (
@@ -262,8 +237,7 @@ function Historico({ v, fechar }: { v: Estoque; fechar: () => void }) {
       <Carregar q={q}>{(ms) => ms.length === 0 ? <Vazio>Nenhuma movimentação ainda.</Vazio> : <>
         <ul className="divide-y divide-linha">{ms.map((m) => (
           <li key={m.id} className="flex items-center justify-between gap-3 py-2">
-            <span>{m.venda_id ? <Link className="underline" to={`/vendas/${m.venda_id}`}>{MOTIVOS[m.motivo]}</Link>
-              : m.compra_id ? <Link className="underline" to={`/compras/${m.compra_id}`}>{MOTIVOS[m.motivo]}</Link> : MOTIVOS[m.motivo]}
+            <span>{m.venda_id ? <Link className="underline" to={`/vendas/${m.venda_id}`}>{MOTIVOS[m.motivo]}</Link> : m.motivo === 'ajuste' && m.quantidade > 0 ? 'Entrada' : MOTIVOS[m.motivo]}
               <span className="block text-sm text-suave">{[data(m.data), m.observacao].filter(Boolean).join(' · ')}</span></span>
             <span className="text-right tabular-nums">{m.quantidade !== 0 && <b className={m.quantidade > 0 ? 'text-bom' : ''}>{m.quantidade > 0 ? '+' : ''}{m.quantidade}</b>}
               <span className="block text-sm text-suave">{reais(m.quantidade === 0 ? m.valor_centavos : Math.abs(m.valor_centavos))}</span></span>
@@ -284,14 +258,16 @@ export function ProdutoDetalhe() {
   })
   const links = useQuery({
     queryKey: ['links-produto', id],
-    queryFn: () => sql<LinkCompra>('select * from links where produto_id = $1 and arquivado_em is null order by criado_em', [id]),
+    queryFn: () => sql<LinkCompra>('select * from links where produto_id = $1 and arquivado_em is null order by criado_em desc, id', [id]),
   })
-  const [janela, setJanela] = useState<{ tipo: 'editar' | 'arquivar' | 'cor' | 'mover' | 'historico' | 'link' | 'arquivar-cor' | 'custo' | 'menu' | 'menu-cor'; v?: Estoque }>()
+  const [janela, setJanela] = useState<{ tipo: 'editar' | 'arquivar' | 'cor' | 'mover' | 'historico' | 'link' | 'arquivar-cor' | 'custo' | 'chegou' | 'menu' | 'menu-cor'; v?: Estoque }>()
   const fechar = () => setJanela(undefined)
   return (
     <Carregar q={produto}>{(p) => !p ? <Vazio>Produto não encontrado.</Vazio> : <Carregar q={estoque}>{(est) => <Carregar q={variantes}>{(arquivadas) => {
       const cores = est.filter((v) => v.produto_id === id)
       const { tipo, v } = janela ?? {}
+      const comPreco = (links.data ?? []).filter((l) => l.preco_centavos != null)
+      const link = comPreco.find((l) => cores.some((c) => c.custo_centavos === l.preco_centavos)) ?? comPreco[0]
       return (
         <div className="space-y-4">
           <Titulo voltar="/produtos" acao={<div className="flex gap-2">
@@ -313,14 +289,14 @@ export function ProdutoDetalhe() {
                   <p>{v.quantidade === 0 ? 'Acabou' : `${v.quantidade} em estoque`} {v.estoque_baixo && v.ativo && <Etiqueta tom="text-ruim">Hora de recomprar</Etiqueta>}</p></div></div>
               <Precos custo={v.custo_centavos} preco={p.preco_centavos} />
               <div className="mt-3 flex gap-2">
-                <button className="botao flex-1" onClick={() => setJanela({ tipo: 'mover', v })}>Ajustar estoque</button>
+                <button className="botao flex-1" onClick={() => setJanela({ tipo: 'chegou', v })}>Chegou mais</button>
                 <button className="botao" aria-label={`Mais opções de ${v.cor}`} onClick={() => setJanela({ tipo: 'menu-cor', v })}>⋯</button>
               </div>
             </li>))}</ul>
-          <div className="flex items-center justify-between pt-2"><h2 className="text-lg font-bold">Onde recomprar</h2>
+          <div className="flex items-center justify-between pt-2"><h2 className="text-lg font-bold">Link de compra</h2>
             <button className="botao" onClick={() => setJanela({ tipo: 'link' })}>Novo link</button></div>
           <Erro erro={links.error} />
-          {links.data?.length === 0 && <Vazio>Nenhum link guardado para este produto.</Vazio>}
+          {links.data?.length === 0 && <Vazio>Sem link ainda. Adicione um para o “Paguei” vir dele.</Vazio>}
           <ul className="space-y-2">{links.data?.map((l) => (
             <li key={l.id}><a className="cartao flex justify-between gap-3" href={l.url} target="_blank" rel="noopener noreferrer">
               <span className="min-w-0 break-words underline">{l.titulo}</span><span>{l.preco_centavos != null && reais(l.preco_centavos)}</span></a></li>))}</ul>
@@ -328,21 +304,22 @@ export function ProdutoDetalhe() {
           {tipo === 'menu' && <Janela titulo={p.nome} fechar={fechar}>
             <button className="botao w-full" onClick={() => setJanela({ tipo: 'arquivar' })}>{p.arquivado_em ? 'Reativar óculos' : 'Arquivar óculos'}</button></Janela>}
           {tipo === 'menu-cor' && <Janela titulo={v!.cor} fechar={fechar}><div className="grid gap-2">
-            <button className="botao" onClick={() => setJanela({ tipo: 'custo', v })}>Corrigir quanto paguei</button>
+            <button className="botao" onClick={() => setJanela({ tipo: 'mover', v })}>Ajustar estoque (defeito, brinde, perda)</button>
+            <button className="botao" onClick={() => setJanela({ tipo: 'custo', v })}>{link ? 'Mudar quanto paguei (no link)' : 'Corrigir quanto paguei'}</button>
             <button className="botao" onClick={() => setJanela({ tipo: 'cor', v })}>Editar cor, foto e aviso</button>
             <button className="botao" onClick={() => setJanela({ tipo: 'historico', v })}>Ver histórico</button>
             <button className="botao" onClick={() => setJanela({ tipo: 'arquivar-cor', v })}>{arquivadas.has(v!.id) ? 'Reativar cor' : 'Arquivar cor'}</button></div></Janela>}
-          {tipo === 'custo' && <CorrigirCusto v={v!} fechar={fechar} />}
+          {tipo === 'custo' && (link ? <LinkForm link={link} fechar={fechar} /> : <CorrigirCusto v={v!} fechar={fechar} />)}
           {tipo === 'editar' && <EditarProduto p={p} fechar={fechar} />}
-          {tipo === 'cor' && <EditarCor produtoId={id} v={v} fechar={fechar} />}
-          {tipo === 'mover' && <Movimentar v={v!} fechar={fechar} />}
+          {tipo === 'cor' && <EditarCor produtoId={id} custo={link?.preco_centavos ?? null} v={v} fechar={fechar} />}
+          {(tipo === 'mover' || tipo === 'chegou') && <Movimentar v={v!} doLink={Boolean(link)} entrada={tipo === 'chegou'} fechar={fechar} />}
           {tipo === 'historico' && <Historico v={v!} fechar={fechar} />}
-          {tipo === 'link' && <LinkForm produtoId={id} fechar={fechar} />}
+          {tipo === 'link' && <LinkForm produtoId={id} titulo={p.nome} preco={cores[0]?.custo_centavos} fechar={fechar} />}
           {tipo === 'arquivar' && <Confirmar fechar={fechar} titulo={p.arquivado_em ? 'Reativar produto' : 'Arquivar produto'} botao={p.arquivado_em ? 'Reativar' : 'Arquivar'}
-            texto={p.arquivado_em ? 'O produto volta a aparecer nas vendas.' : 'O produto some das vendas e compras novas. O histórico e o estoque continuam guardados.'}
+            texto={p.arquivado_em ? 'O produto volta a aparecer nas vendas.' : 'O óculos some das vendas novas. O histórico e o estoque continuam guardados.'}
             fazer={() => sql('update produtos set arquivado_em = case when arquivado_em is null then now() end where id = $1', [id])} />}
           {tipo === 'arquivar-cor' && <Confirmar fechar={fechar} titulo={arquivadas.has(v!.id) ? 'Reativar cor' : 'Arquivar cor'} botao={arquivadas.has(v!.id) ? 'Reativar' : 'Arquivar'}
-            texto={arquivadas.has(v!.id) ? `${v!.cor} volta a aparecer nas vendas.` : `${v!.cor} some das vendas e compras novas. O histórico continua guardado.`}
+            texto={arquivadas.has(v!.id) ? `${v!.cor} volta a aparecer nas vendas.` : `${v!.cor} some das vendas novas. O histórico continua guardado.`}
             fazer={() => sql('update variantes set arquivada_em = case when arquivada_em is null then now() end where id = $1', [v!.id])} />}
         </div>)
     }}</Carregar>}</Carregar>}</Carregar>

@@ -18,7 +18,7 @@ A publicação é automática a cada envio para a `main` (em **Settings → Page
 
 - **Dinheiro** é guardado em centavos inteiros.
 - **Custo médio ponderado**: cada entrada recalcula o custo, e cada venda grava o custo daquele momento.
-- **Compras**: frete e impostos são divididos entre os itens pelo valor. O estoque só aumenta ao registrar o recebimento, que pode ser parcial.
+- **Paguei** vem do preço do link de compra. Mudar o preço no link atualiza o estoque atual, não o lucro das vendas já feitas.
 - **Lucro** = vendas − custo − taxas (cartão ou plataforma). Embalagem, anúncios e impostos sobre a venda não entram. Defeitos, brindes e perdas aparecem separados.
 - **Fiado** conta no faturamento na data da venda. A taxa do cartão entra quando o pagamento é recebido em cartão.
 - **Shopee e Mercado Livre**: a taxa é estimada pela tabela de **Ajustes** e pode ser corrigida em cada venda.

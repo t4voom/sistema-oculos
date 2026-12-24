@@ -237,6 +237,24 @@ test('corrigir custo muda o estoque, não as vendas feitas', async () => {
   await falha(() => db.query('select corrigir_custo($1, 1)', [v]), /não encontrado/)
 })
 
+test('preço do link vira o custo de todas as cores, sem mudar vendas feitas', async () => {
+  const v = await variante(); await entrada(v, 3, 2000)
+  const produto = (await um('select produto_id p from variantes where id = $1', [v])).p
+  const outra = (await um(`insert into variantes (produto_id, cor) values ($1, 'Azul') returning id`, [produto])).id
+  const id = await vender([[v, 1, 9000]])
+  const link = (await um(`insert into links (titulo, url, preco_centavos, produto_id) values ('x', 'https://x.co', 1300, $1) returning id`, [produto])).id
+  const aplicar = () => db.query('select usar_preco_do_link($1)', [link])
+  await aplicar(); await aplicar()
+  expect(await estoque(v)).toEqual([2, 2600])
+  expect((await um('select custo_centavos::int c from vw_estoque where id = $1', [outra])).c).toBe(1300)
+  expect((await venda(id)).custo).toBe(2000)
+  expect((await um('select sum(valor_centavos)::int s from movimentacoes where variante_id = $1', [v])).s).toBe(2600)
+  await db.query('update links set preco_centavos = 9999, arquivado_em = now() where id = $1', [link]); await aplicar()
+  expect(await estoque(v)).toEqual([2, 2600])
+  await entrar(OUTRO)
+  await falha(aplicar, /não encontrado/)
+})
+
 test('data no futuro é recusada', async () => {
   const v = await variante(); await entrada(v, 1, 1)
   await falha(() => vender([[v, 1, 100]], { data: '2999-01-01' }), /futuro/)
@@ -280,9 +298,14 @@ test('atualizar da versão anterior preserva os dados', async () => {
     insert into produtos (id, nome) values ('${p}', 'Antigo'); insert into variantes (id, produto_id, cor) values ('${v}', '${p}', 'Preto');
     select movimentar_estoque('${v}', 1, 'estoque_inicial', 1234);
     select registrar_venda('${id}', '[{"variante_id":"${v}","quantidade":1,"preco_centavos":5000}]', 'pix', p_ciente_uv => true)`)
-  await d.exec(readFileSync('banco/002_canais_e_custos.sql', 'utf8'))
+  const q = uuid(), w = uuid()
+  await d.exec(`insert into produtos (id, nome) values ('${q}', 'Com link'); insert into variantes (id, produto_id, cor) values ('${w}', '${q}', 'Azul');
+    select movimentar_estoque('${w}', 2, 'estoque_inicial', 5000);
+    insert into links (titulo, url, preco_centavos, produto_id) values ('l', 'https://x.co', 1300, '${q}')`)
+  for (const f of ['002_canais_e_custos', '003_custo_do_link']) await d.exec(readFileSync(`banco/${f}.sql`, 'utf8'))
+  expect((await d.query('select valor_estoque_centavos::int v from variantes where id = $1', [w])).rows).toEqual([{ v: 2600 }])
   expect((await d.query('select canal, lucro_centavos::int l from vw_vendas')).rows).toEqual([{ canal: 'direto', l: 3766 }])
-  expect((await d.query('select custo_centavos::int c from vw_estoque')).rows).toEqual([{ c: 1234 }])
+  expect((await d.query('select custo_centavos::int c from vw_estoque where id = $1', [v])).rows).toEqual([{ c: 1234 }])
   await d.query('select cancelar_venda($1)', [id])
-  expect((await d.query('select quantidade q from variantes')).rows).toEqual([{ q: 1 }])
+  expect((await d.query('select quantidade q from variantes where id = $1', [v])).rows).toEqual([{ q: 1 }])
 })

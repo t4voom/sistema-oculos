@@ -6,18 +6,18 @@ import './estilo.css'
 import { abrir } from './banco'
 import { cache } from './lib'
 import { Ajuda, Ajustes, Mais } from './pages/Ajustes'
-import { CompraDetalhe, Compras, NovaCompra } from './pages/Compras'
 import { Inicio } from './pages/Inicio'
 import { Links } from './pages/Links'
 import { ProdutoDetalhe, ProdutoForm, Produtos } from './pages/Produtos'
 import { Relatorios } from './pages/Relatorios'
 import { NovaVenda, VendaDetalhe, Vendas } from './pages/Vendas'
 import { Erro, Icone, Vazio } from './ui'
+import { AvisoVersao } from './versao'
 
 const MENU: [string, string, string, string][] = [
   // rota, nome, ícone, onde aparece
-  ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/compras', 'Compras', 'compras', ''],
-  ['/mais', 'Mais', 'mais', 'md:hidden'], ['/links', 'Links', 'links', 'max-md:hidden'],
+  ['/', 'Início', 'inicio', ''], ['/vendas', 'Vendas', 'vendas', ''], ['/produtos', 'Produtos', 'produtos', ''], ['/links', 'Links', 'links', ''],
+  ['/mais', 'Mais', 'mais', 'md:hidden'],
   ['/relatorios', 'Relatórios', 'relatorios', 'max-md:hidden'], ['/ajustes', 'Ajustes', 'ajustes', 'max-md:hidden'],
   ['/ajuda', 'Como usar', 'ajuda', 'max-md:hidden'],
 ]
@@ -43,15 +43,13 @@ function App() {
           </li>))}</ul>
       </nav>
       <main className="min-w-0 p-4 pb-28 md:p-6">
+        <AvisoVersao />
         <Routes>
           <Route path="/" element={<Inicio />} />
           <Route path="/produtos" element={<Produtos />} />
           <Route path="/produtos/novo" element={<ProdutoForm />} />
           <Route path="/produtos/:id" element={<ProdutoDetalhe />} />
           <Route path="/links" element={<Links />} />
-          <Route path="/compras" element={<Compras />} />
-          <Route path="/compras/nova" element={<NovaCompra />} />
-          <Route path="/compras/:id" element={<CompraDetalhe />} />
           <Route path="/vendas" element={<Vendas />} />
           <Route path="/vendas/nova" element={<NovaVenda />} />
           <Route path="/vendas/:id" element={<VendaDetalhe />} />

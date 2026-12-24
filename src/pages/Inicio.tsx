@@ -6,7 +6,7 @@ import { data, hoje, reais, rpc, type Venda } from '../lib'
 import { Carregar, Etiqueta, Titulo } from '../ui'
 
 type Resumo = Record<'hoje_centavos' | 'hoje_vendas' | 'mes_centavos' | 'mes_vendas' | 'mes_lucro_centavos' | 'a_receber_centavos' | 'vencido_centavos'
-  | 'estoque_pecas' | 'estoque_centavos' | 'compras_pendentes', number>
+  | 'estoque_pecas' | 'estoque_centavos', number>
   & { tem_produto: boolean; tem_venda: boolean; ultimo_backup: string | null }
   & { estoque_baixo: { id: string; produto_id: string; produto: string; cor: string; quantidade: number; estoque_minimo: number }[] }
 
@@ -57,11 +57,10 @@ export function Inicio() {
             <Link className="botao botao-principal min-h-14 w-full text-lg" to="/vendas/nova">Registrar venda</Link>
             {dias >= 7 && <Link to="/ajustes" className="block rounded-2xl bg-aviso p-4"><b>Faz {dias} dias desde o último backup</b><span className="block">Toque para salvar um novo e não correr o risco de perder tudo.</span></Link>}
             <PrimeirosPassos r={r} />
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
               <Numero nome="Vendido hoje" valor={reais(r.hoje_centavos)} extra={`${r.hoje_vendas} ${r.hoje_vendas === 1 ? 'venda' : 'vendas'}`} />
               <Link to="/produtos"><Numero nome="Em estoque" valor={`${r.estoque_pecas} ${r.estoque_pecas === 1 ? 'peça' : 'peças'}`} extra={`Paguei ${reais(r.estoque_centavos)}`} /></Link>
-              <Link to="/vendas?aberto=1"><Numero nome="A receber" valor={reais(r.a_receber_centavos)} extra={r.vencido_centavos > 0 && <span className="text-ruim">{reais(r.vencido_centavos)} vencido</span>} /></Link>
-              <Link to="/compras"><Numero nome="Compras chegando" valor={String(r.compras_pendentes)} /></Link>
+              <Link className="col-span-2 lg:col-span-1" to="/vendas?aberto=1"><Numero nome="A receber" valor={reais(r.a_receber_centavos)} extra={r.vencido_centavos > 0 && <span className="text-ruim">{reais(r.vencido_centavos)} vencido</span>} /></Link>
             </div>
             {r.estoque_baixo.length > 0 && <section className="rounded-2xl bg-aviso p-4">
               <h2 className="font-bold">Hora de recomprar</h2>
